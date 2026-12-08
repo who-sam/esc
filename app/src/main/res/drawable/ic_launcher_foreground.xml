@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer keycap frame -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,26 L78,26 C80.2,26 82,27.8 82,30 L82,78 C82,80.2 80.2,82 78,82 L30,82 C27.8,82 26,80.2 26,78 L26,30 C26,27.8 27.8,26 30,26 Z"
+        android:strokeWidth="3.2"
+        android:strokeColor="#161715" />
+    <!-- Solid inverted keycap header block -->
+    <path
+        android:fillColor="#161715"
+        android:pathData="M33,33 L75,33 C76.1,33 77,33.9 77,35 L77,61 C77,62.1 76.1,63 75,63 L33,63 C31.9,63 31,62.1 31,61 L31,35 C31,33.9 31.9,33 33,33 Z" />
+    <!-- Geometric 'e' -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,48 L36.5,48 C36.5,44.5 38.5,43 41,43 C43.5,43 45,44.8 45,48 M36.5,48 C36.5,51.5 38.5,53 41.5,53 C43.2,53 44.3,52.2 44.8,51.4"
+        android:strokeWidth="2.3"
+        android:strokeColor="#EDF0E7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Geometric 's' -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M57.5,44.8 C56.8,43.5 55.3,43 53.6,43 C51.6,43 50.3,44.1 50.3,45.5 C50.3,47.2 52,47.6 54.2,48 C56.4,48.4 58,49.1 58,50.8 C58,52.3 56.4,53.2 54,53.2 C52,53.2 50.6,52.4 50,51.3"
+        android:strokeWidth="2.3"
+        android:strokeColor="#EDF0E7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Geometric 'c' -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M71.5,45.2 C70.7,43.8 69.2,43 67.3,43 C64.5,43 62.8,45.1 62.8,48.1 C62.8,51.1 64.5,53.2 67.3,53.2 C69.2,53.2 70.7,52.3 71.5,50.9"
+        android:strokeWidth="2.3"
+        android:strokeColor="#EDF0E7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Bottom escape bar accent -->
+    <path
+        android:fillColor="#161715"
+        android:pathData="M34,70 L62,70 L62,73.5 L34,73.5 Z" />
+    <path
+        android:fillColor="#161715"
+        android:pathData="M68,69.5 L74,69.5 L74,74 L68,74 Z" />
+</vector>
