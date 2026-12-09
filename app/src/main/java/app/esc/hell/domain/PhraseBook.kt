@@ -26,7 +26,9 @@ data class PhraseBook(
     val safeMode: Set<String>,
     val browserSecureDns: Set<String>,
     val incognito: Set<String>,
-    val uninstallDialog: Set<String>
+    val uninstallDialog: Set<String>,
+    /** The package installer's "install this app?" prompt (not the update prompt). */
+    val installDialog: Set<String> = emptySet()
 ) {
     operator fun plus(other: PhraseBook) = PhraseBook(
         appInfoActions = appInfoActions + other.appInfoActions,
@@ -43,10 +45,11 @@ data class PhraseBook(
         safeMode = safeMode + other.safeMode,
         browserSecureDns = browserSecureDns + other.browserSecureDns,
         incognito = incognito + other.incognito,
-        uninstallDialog = uninstallDialog + other.uninstallDialog
+        uninstallDialog = uninstallDialog + other.uninstallDialog,
+        installDialog = installDialog + other.installDialog
     )
 
-    enum class Category { APP_INFO, DEACTIVATE, A11Y_TOGGLE, DEV, PRIVATE_DNS, VPN, RESET, USERS, PRIVATE_SPACE, DATE_TIME, DATE_TIME_TITLE, SAFE_MODE, BROWSER_DNS, INCOGNITO, UNINSTALL }
+    enum class Category { APP_INFO, DEACTIVATE, A11Y_TOGGLE, DEV, PRIVATE_DNS, VPN, RESET, USERS, PRIVATE_SPACE, DATE_TIME, DATE_TIME_TITLE, SAFE_MODE, BROWSER_DNS, INCOGNITO, UNINSTALL, INSTALL }
 
     fun with(category: Category, extra: Set<String>): PhraseBook = when (category) {
         Category.APP_INFO -> copy(appInfoActions = appInfoActions + extra)
@@ -64,6 +67,7 @@ data class PhraseBook(
         Category.BROWSER_DNS -> copy(browserSecureDns = browserSecureDns + extra)
         Category.INCOGNITO -> copy(incognito = incognito + extra)
         Category.UNINSTALL -> copy(uninstallDialog = uninstallDialog + extra)
+        Category.INSTALL -> copy(installDialog = installDialog + extra)
     }
 
     companion object {
@@ -85,7 +89,8 @@ data class PhraseBook(
             safeMode = setOf("safe mode"),
             browserSecureDns = setOf("choose another provider", "use your current service provider"),
             incognito = setOf("you've gone incognito"),
-            uninstallDialog = setOf("uninstall", "delete", "remove")
+            uninstallDialog = setOf("uninstall", "delete", "remove"),
+            installDialog = setOf("do you want to install this app", "do you want to install this application")
         )
 
         /**
@@ -107,7 +112,8 @@ data class PhraseBook(
             Category.SAFE_MODE to listOf("Reboot to safe mode", "Safe mode"),
             Category.BROWSER_DNS to listOf("Choose another provider", "Use your current service provider"),
             Category.INCOGNITO to listOf("You’ve gone Incognito", "You've gone Incognito"),
-            Category.UNINSTALL to listOf("Uninstall", "Do you want to uninstall this app?")
+            Category.UNINSTALL to listOf("Uninstall", "Do you want to uninstall this app?"),
+            Category.INSTALL to listOf("Do you want to install this app?", "Do you want to install this application?")
         )
 
         private val BIDI = Regex("[\u200E\u200F\u202A-\u202E\u2066-\u2069\u00A0]")

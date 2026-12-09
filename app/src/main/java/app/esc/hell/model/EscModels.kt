@@ -1,40 +1,5 @@
 package app.esc.hell.model
 
-import androidx.compose.ui.graphics.ImageBitmap
-
-enum class StrictnessMode(
-    val rank: Int,
-    val title: String,
-    val shortLabel: String,
-    val description: String
-) {
-    PIN(
-        rank = 1,
-        title = "PIN",
-        shortLabel = "PIN",
-        description = "Blocked apps open with your master PIN."
-    ),
-    FRICTION(
-        rank = 2,
-        title = "Friction",
-        shortLabel = "FRICTION",
-        description = "30-second pause, a reason, and a typed promise buy 5 minutes."
-    ),
-    STRICT(
-        rank = 3,
-        title = "Strict",
-        shortLabel = "STRICT",
-        description = "No PIN, no early exit. Blocked until the timer ends."
-    );
-
-    companion object {
-        fun fromName(name: String?): StrictnessMode = entries.firstOrNull { it.name == name } ?: PIN
-
-        /** Modes allowed for always-on per-app rules (STRICT forever would brick the app). */
-        val perAppModes = listOf(PIN, FRICTION)
-    }
-}
-
 enum class ThemePreference(val title: String) {
     SYSTEM("System"),
     PAPER_LIGHT("Light"),
@@ -45,85 +10,20 @@ enum class ThemePreference(val title: String) {
     }
 }
 
-data class FocusSession(
-    val id: String,
-    val label: String,
-    val startEpochMs: Long,
-    val endEpochMs: Long,
-    val strictness: StrictnessMode,
-    val targetPackages: Set<String>,
-    val applyToAllLockedApps: Boolean = true
-) {
-    val totalDurationMs: Long
-        get() = (endEpochMs - startEpochMs).coerceAtLeast(1L)
-
-    fun isActive(nowEpochMs: Long): Boolean = nowEpochMs in startEpochMs until endEpochMs
-}
-
-data class BlockSchedule(
-    val id: String,
-    val name: String,
-    val startMinuteOfDay: Int, // 0..1439
-    val endMinuteOfDay: Int,   // 0..1439 (<= start means overnight; == start means all day)
-    val daysOfWeek: Set<Int>,  // 1=Mon .. 7=Sun (java.time.DayOfWeek.value)
-    val strictness: StrictnessMode,
-    val targetPackages: Set<String>,
-    val applyToAllLockedApps: Boolean = true,
-    val enabled: Boolean = true
-)
-
-data class AppLockRule(
-    val packageName: String,
-    val strictness: StrictnessMode = StrictnessMode.PIN
-)
-
 data class DailyStat(
     val dateIso: String, // YYYY-MM-DD
-    val blockedCount: Int = 0,
-    val splitScreenBlockedCount: Int = 0,
-    val focusMinutesCompleted: Int = 0,
-    val walkAwayCount: Int = 0,
-    val frictionUnlockCount: Int = 0,
     val urgesResisted: Int = 0,
-    val contentBlockedCount: Int = 0
-)
-
-enum class BlockSource {
-    FOCUS_SESSION,
-    SCHEDULE,
-    APP_LOCK
-}
-
-data class BlockDecision(
-    val packageName: String,
-    val isBlocked: Boolean,
-    val strictness: StrictnessMode,
-    val source: BlockSource,
-    val sourceLabel: String,
-    val remainingMs: Long?,
-    val totalMs: Long? = null
-)
-
-data class InstalledAppItem(
-    val packageName: String,
-    val label: String,
-    val isSystemApp: Boolean,
-    val icon: ImageBitmap? = null
+    val contentBlockedCount: Int = 0,
+    /** Settings / safe-mode / other-browser stops while protection is on. */
+    val tamperBlockedCount: Int = 0
 )
 
 data class EscUiState(
-    val isPinConfigured: Boolean = false,
-    val activeSession: FocusSession? = null,
-    val schedules: List<BlockSchedule> = emptyList(),
-    val appLockRules: Map<String, AppLockRule> = emptyMap(),
     val dailyStats: Map<String, DailyStat> = emptyMap(),
-    val antiTamperEnabled: Boolean = false,
-    val pinGraceMinutes: Int = 0,
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
-    val showSystemApps: Boolean = false,
-    val isProtectionEnabled: Boolean = true,
-    val totalSessionsCompleted: Int = 0,
     val onboardingDone: Boolean = false,
+    /** Ask for the phone's own unlock (biometric / device credential) to open esc. */
+    val requireDeviceUnlock: Boolean = true,
     val protection: ProtectionState = ProtectionState()
 )
 
@@ -159,23 +59,43 @@ data class ProtectionState(
     val slipCount: Int = 0,
     val whyNote: String = "",
     val dnsFilter: DnsFilter = DnsFilter.CLEANBROWSING,
-    val customWords: Set<String> = emptySet()
+    val customWords: Set<String> = emptySet(),
+    /** Close every browser, Chrome included. Can be switched on any time, off only while protection is off. */
+    val blockAllBrowsers: Boolean = false,
+    /** Close Google Play and other app stores, and the installer's "install this app?" prompt. Same lock rule. */
+    val blockAppStores: Boolean = false,
+    /** Close social media apps and their sites in Chrome. Same lock rule. */
+    val blockSocialMedia: Boolean = false
 ) {
     val exitPending: Boolean get() = exitRequestedAtMs > 0L
     fun exitReadyAtMs(): Long = exitRequestedAtMs + FALLBACK_EXIT_DELAY_MS
     fun exitRemainingMs(now: Long = System.currentTimeMillis()): Long =
         if (!exitPending) FALLBACK_EXIT_DELAY_MS else (exitReadyAtMs() - now).coerceAtLeast(0L)
-    fun isExitReady(now: Long = System.currentTimeMillis()): Boolean = exitPending && exitRemainingMs(now) == 0L
+
+    /** The wait is over and the off switch is open, but only for [EXIT_WINDOW_MS]; then the wait starts over. */
+    fun isExitReady(now: Long = System.currentTimeMillis()): Boolean =
+        exitPending && now >= exitReadyAtMs() && now < exitReadyAtMs() + EXIT_WINDOW_MS
+
+    /** The off switch was open and went unused: the pending exit should be dropped. */
+    fun isExitExpired(now: Long = System.currentTimeMillis()): Boolean =
+        exitPending && now >= exitReadyAtMs() + EXIT_WINDOW_MS
+
+    /** Time left to use the open off switch. */
+    fun exitWindowRemainingMs(now: Long = System.currentTimeMillis()): Long =
+        (exitReadyAtMs() + EXIT_WINDOW_MS - now).coerceAtLeast(0L)
     fun currentStreakMs(now: Long = System.currentTimeMillis()): Long =
         if (cleanSinceMs <= 0L) 0L else (now - cleanSinceMs).coerceAtLeast(0L)
     fun bestStreakMs(now: Long = System.currentTimeMillis()): Long = maxOf(longestStreakMs, currentStreakMs(now))
 
     companion object {
         const val FALLBACK_EXIT_DELAY_MS = 7L * 24 * 60 * 60 * 1000
+
+        /** Once the 7-day wait ends, protection can be turned off for 48 hours. A finished wait isn't a spare key. */
+        const val EXIT_WINDOW_MS = 48L * 60 * 60 * 1000
     }
 }
 
-/** PIN brute-force throttle state. */
+/** Brute-force throttle state for the friend code. */
 data class PinLockout(
     val failedAttempts: Int = 0,
     val lockedUntilEpochMs: Long = 0L

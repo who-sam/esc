@@ -6,14 +6,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -33,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.esc.hell.core.platform.isDeviceAdminActive
+import app.esc.hell.core.platform.isDeviceSecure
 import app.esc.hell.core.platform.isIgnoringBatteryOptimizations
 import app.esc.hell.core.platform.openAccessibilitySettings
 import app.esc.hell.core.platform.openBatteryOptimizationSettings
@@ -41,7 +37,6 @@ import app.esc.hell.core.platform.requestDeviceAdminIntent
 import app.esc.hell.data.EscRepository
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.ThemePreference
-import app.esc.hell.ui.onboarding.VerifyPinPad
 import app.esc.hell.ui.theme.Banner
 import app.esc.hell.ui.theme.EscCard
 import app.esc.hell.ui.theme.EscSwitch
@@ -49,7 +44,6 @@ import app.esc.hell.ui.theme.EscTheme
 import app.esc.hell.ui.theme.EscType
 import app.esc.hell.ui.theme.Hairline
 import app.esc.hell.ui.theme.ListRow
-import app.esc.hell.ui.theme.PinPad
 import app.esc.hell.ui.theme.SecondaryButton
 import app.esc.hell.ui.theme.SectionLabel
 import app.esc.hell.ui.theme.SegmentedControl
@@ -67,9 +61,9 @@ fun SettingsTabScreen(
     val adminActive = remember(resumeTick) { context.isDeviceAdminActive() }
     val batteryOk = remember(resumeTick) { context.isIgnoringBatteryOptimizations() }
     var adminOverride by remember(resumeTick) { mutableStateOf<Boolean?>(null) }
-    val strict = repository.isStrictLockCurrentlyEnforced() || state.protection.active
+    val protectionOn = state.protection.active
+    val deviceSecure = remember(resumeTick) { context.isDeviceSecure() }
     var note by remember { mutableStateOf<String?>(null) }
-    var changingPin by remember { mutableStateOf(false) }
 
     LaunchedEffect(note) {
         if (note != null) {
@@ -110,10 +104,8 @@ fun SettingsTabScreen(
             .padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (state.protection.active) {
-            Banner("Protection is on, so these switches are locked. Your friend's code turns it off (Protect tab).", isAlert = false)
-        } else if (strict) {
-            Banner("A Strict lock is running. Protection settings are locked until it ends.")
+        if (protectionOn) {
+            Banner("Protection is on, so uninstall protection is locked. Your friend's code turns it off (Home).", isAlert = false)
         }
         note?.let { Banner(it, isAlert = false) }
 
@@ -121,7 +113,7 @@ fun SettingsTabScreen(
         EscCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
             ListRow(
                 title = "Accessibility service",
-                subtitle = if (isAccessibilityEnabled) "On — blocking works" else "Off — nothing gets blocked",
+                subtitle = if (isAccessibilityEnabled) "On — protection works" else "Off — nothing gets blocked",
                 subtitleColor = if (isAccessibilityEnabled) null else c.alert,
                 trailing = {
                     SecondaryButton(
@@ -153,23 +145,6 @@ fun SettingsTabScreen(
                     }
                 )
             }
-        }
-
-        SectionLabel("Anti-tamper", Modifier.padding(top = 8.dp))
-        EscCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
-            ListRow(
-                title = "Block switching esc off",
-                subtitle = "Backs out of esc's accessibility page, App info (force stop, uninstall, clear storage) and the uninstall dialog. Always on during Strict.",
-                trailing = {
-                    EscSwitch(
-                        checked = state.antiTamperEnabled || strict,
-                        enabled = !strict,
-                        onCheckedChange = { on ->
-                            if (!repository.setAntiTamperEnabled(on)) note = "Locked while Strict or protection is on."
-                        }
-                    )
-                }
-            )
             Hairline()
             val adminOn = adminOverride ?: adminActive
             ListRow(
@@ -178,7 +153,7 @@ fun SettingsTabScreen(
                 trailing = {
                     EscSwitch(
                         checked = adminOn,
-                        enabled = !strict,
+                        enabled = !protectionOn,
                         onCheckedChange = { on ->
                             if (on) {
                                 visitSystem {
@@ -199,20 +174,23 @@ fun SettingsTabScreen(
             )
         }
 
-        SectionLabel("Security", Modifier.padding(top = 8.dp))
-        EscCard {
-            Text("After a PIN unlock, lock again", style = EscType.titleSmall, color = c.ink)
-            Spacer(Modifier.height(4.dp))
-            Text("Applies to PIN-locked apps when you leave and come back.", style = EscType.bodySmall, color = c.inkMuted)
-            Spacer(Modifier.height(12.dp))
-            SegmentedControl(
-                options = listOf(0, 1, 5),
-                selected = state.pinGraceMinutes.takeIf { it in listOf(0, 1, 5) } ?: 0,
-                onSelect = { repository.setPinGraceMinutes(it) },
-                label = { if (it == 0) "Immediately" else "After $it min" }
+        SectionLabel("Privacy", Modifier.padding(top = 8.dp))
+        EscCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
+            ListRow(
+                title = "Ask for phone unlock to open esc",
+                subtitle = if (deviceSecure) {
+                    "Fingerprint, face or your screen lock, so nobody else can read your streak or why-note."
+                } else {
+                    "Set a screen lock in Android Settings first. This phone has none."
+                },
+                trailing = {
+                    EscSwitch(
+                        checked = state.requireDeviceUnlock && deviceSecure,
+                        enabled = deviceSecure,
+                        onCheckedChange = { repository.setRequireDeviceUnlock(it) }
+                    )
+                }
             )
-            Spacer(Modifier.height(18.dp))
-            SecondaryButton("Change master PIN", onClick = { changingPin = true }, modifier = Modifier.fillMaxWidth())
         }
 
         SectionLabel("Updates", Modifier.padding(top = 8.dp))
@@ -267,82 +245,5 @@ fun SettingsTabScreen(
                 .padding(top = 12.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-    }
-
-    if (changingPin) {
-        ChangePinSheet(
-            repository = repository,
-            onDismiss = { changingPin = false },
-            onChanged = {
-                changingPin = false
-                note = "Master PIN changed."
-            }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChangePinSheet(
-    repository: EscRepository,
-    onDismiss: () -> Unit,
-    onChanged: () -> Unit
-) {
-    val c = EscTheme.colors
-    val lockout by repository.pinLockout.collectAsState()
-    var step by remember { mutableStateOf(0) } // 0 verify, 1 new, 2 confirm
-    var first by remember { mutableStateOf("") }
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.background
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                when (step) {
-                    0 -> "Enter current PIN"
-                    1 -> "New PIN"
-                    else -> "Confirm new PIN"
-                },
-                style = EscType.title,
-                color = c.ink
-            )
-            Spacer(Modifier.height(20.dp))
-            if (step == 0) {
-                VerifyPinPad(lockout = lockout, verify = { repository.checkMasterPin(it) }, onSuccess = { step = 1 })
-            } else {
-                PinPad(
-                    pin = pin,
-                    onPinChange = { pin = it; error = null },
-                    onSubmit = { entered ->
-                        if (step == 1) {
-                            first = entered
-                            pin = ""
-                            step = 2
-                        } else if (entered == first) {
-                            repository.setMasterPin(entered)
-                            onChanged()
-                        } else {
-                            error = "PINs don't match. Start again."
-                            pin = ""
-                            first = ""
-                            step = 1
-                        }
-                    },
-                    message = error ?: if (step == 1) "4 to 8 digits" else null,
-                    isError = error != null
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-        }
     }
 }

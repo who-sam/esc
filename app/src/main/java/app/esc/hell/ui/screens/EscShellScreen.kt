@@ -24,10 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.esc.hell.core.platform.openAccessibilitySettings
 import app.esc.hell.data.EscRepository
-import app.esc.hell.data.InstalledAppsProvider
 import app.esc.hell.model.EscUiState
-import app.esc.hell.model.InstalledAppItem
 import app.esc.hell.ui.theme.EscIcons
 import app.esc.hell.ui.theme.EscTheme
 import app.esc.hell.ui.theme.EscType
@@ -49,11 +45,8 @@ import app.esc.hell.ui.theme.Hairline
 import app.esc.hell.ui.theme.IconAction
 
 enum class EscTab(val label: String, val icon: ImageVector) {
-    PROTECT("Protect", EscIcons.Shield),
-    FOCUS("Focus", EscIcons.Focus),
-    APPS("Apps", EscIcons.Apps),
-    SCHEDULES("Schedules", EscIcons.Schedule),
-    STATS("Insights", EscIcons.Insights)
+    HOME("Home", EscIcons.Shield),
+    PROGRESS("Progress", EscIcons.Insights)
 }
 
 @Composable
@@ -62,24 +55,18 @@ fun EscShellScreen(
     state: EscUiState,
     isAccessibilityEnabled: Boolean,
     resumeTick: Int,
+    startProtectionSetup: Boolean,
+    onProtectionSetupStarted: () -> Unit,
     onOpenUrge: () -> Unit
 ) {
     val c = EscTheme.colors
     val context = LocalContext.current
 
-    var tab by rememberSaveable { mutableStateOf(EscTab.PROTECT) }
+    var tab by rememberSaveable { mutableStateOf(EscTab.HOME) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
-    var isLoadingApps by remember { mutableStateOf(true) }
-
-    LaunchedEffect(state.showSystemApps) {
-        isLoadingApps = installedApps.isEmpty()
-        installedApps = InstalledAppsProvider.loadInstalledApps(context, includeSystemApps = state.showSystemApps)
-        isLoadingApps = false
-    }
 
     BackHandler(enabled = showSettings) { showSettings = false }
-    BackHandler(enabled = !showSettings && tab != EscTab.PROTECT) { tab = EscTab.PROTECT }
+    BackHandler(enabled = !showSettings && tab != EscTab.HOME) { tab = EscTab.HOME }
 
     val openGuard = {
         repository.beginSystemSettingsVisit()
@@ -117,12 +104,12 @@ fun EscShellScreen(
                 state = state,
                 tab = tab,
                 onTab = { tab = it },
-                installedApps = installedApps,
-                isLoadingApps = isLoadingApps,
                 isAccessibilityEnabled = isAccessibilityEnabled,
                 resumeTick = resumeTick,
                 openGuard = openGuard,
                 openSettings = { showSettings = true },
+                startProtectionSetup = startProtectionSetup,
+                onProtectionSetupStarted = onProtectionSetupStarted,
                 onOpenUrge = onOpenUrge
             )
         }
@@ -135,12 +122,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainTabs(
     state: EscUiState,
     tab: EscTab,
     onTab: (EscTab) -> Unit,
-    installedApps: List<InstalledAppItem>,
-    isLoadingApps: Boolean,
     isAccessibilityEnabled: Boolean,
     resumeTick: Int,
     openGuard: () -> Unit,
     openSettings: () -> Unit,
+    startProtectionSetup: Boolean,
+    onProtectionSetupStarted: () -> Unit,
     onOpenUrge: () -> Unit
 ) {
     val c = EscTheme.colors
@@ -165,38 +152,18 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainTabs(
                 label = "tabs"
             ) { t ->
                 when (t) {
-                    EscTab.PROTECT -> ProtectTabScreen(
+                    EscTab.HOME -> HomeScreen(
                         repository = repository,
                         state = state,
                         isAccessibilityEnabled = isAccessibilityEnabled,
                         resumeTick = resumeTick,
                         onOpenGuard = openGuard,
+                        startSetup = startProtectionSetup,
+                        onSetupStarted = onProtectionSetupStarted,
                         onOpenUrge = onOpenUrge
                     )
 
-                    EscTab.FOCUS -> FocusTabScreen(
-                        repository = repository,
-                        state = state,
-                        installedApps = installedApps,
-                        isAccessibilityEnabled = isAccessibilityEnabled,
-                        onEnableGuard = openGuard,
-                        onJumpToApps = { onTab(EscTab.APPS) }
-                    )
-
-                    EscTab.APPS -> AppsTabScreen(
-                        repository = repository,
-                        state = state,
-                        installedApps = installedApps,
-                        isLoading = isLoadingApps
-                    )
-
-                    EscTab.SCHEDULES -> SchedulesTabScreen(
-                        repository = repository,
-                        state = state,
-                        installedApps = installedApps
-                    )
-
-                    EscTab.STATS -> StatsTabScreen(state = state)
+                    EscTab.PROGRESS -> ProgressScreen(state = state)
                 }
             }
         }

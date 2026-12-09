@@ -7,56 +7,17 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /**
- * PIN hashing.
+ * The friend code and its hashing.
  *
- * Current format: `pbkdf2$<iterations>$<saltB64>$<hashB64>` (PBKDF2-HMAC-SHA256).
- * Legacy format (still verified so existing installs keep working): `<saltB64>:<sha256B64>`.
+ * Hash format: `pbkdf2$<iterations>$<saltB64>$<hashB64>` (PBKDF2-HMAC-SHA256).
  */
 object SecurityUtils {
-    const val MIN_PIN_LENGTH = 4
-    const val MAX_PIN_LENGTH = 8
-
     private const val SALT_LENGTH = 16
     private const val KEY_LENGTH_BITS = 256
     private const val ITERATIONS = 40_000
     private const val PREFIX = "pbkdf2"
 
-    fun sanitizePin(input: String): String = input.filter { it.isDigit() }.take(MAX_PIN_LENGTH)
-
     fun generateSalt(): ByteArray = ByteArray(SALT_LENGTH).also { SecureRandom().nextBytes(it) }
-
-    fun hashPin(pin: String, salt: ByteArray = generateSalt(), iterations: Int = ITERATIONS): String {
-        val digest = pbkdf2(sanitizePin(pin), salt, iterations)
-        val enc = Base64.getEncoder()
-        return "$PREFIX$$iterations$${enc.encodeToString(salt)}$${enc.encodeToString(digest)}"
-    }
-
-    fun verifyPin(inputPin: String, stored: String?): Boolean {
-        if (stored.isNullOrBlank()) return false
-        val clean = sanitizePin(inputPin)
-        if (clean.length < MIN_PIN_LENGTH) return false
-        return try {
-            val dec = Base64.getDecoder()
-            if (stored.startsWith("$PREFIX$")) {
-                val parts = stored.split('$')
-                if (parts.size != 4) return false
-                val iterations = parts[1].toInt()
-                val salt = dec.decode(parts[2])
-                val expected = dec.decode(parts[3])
-                MessageDigest.isEqual(pbkdf2(clean, salt, iterations), expected)
-            } else {
-                val parts = stored.split(':')
-                if (parts.size != 2) return false
-                val salt = dec.decode(parts[0])
-                val expected = dec.decode(parts[1])
-                val md = MessageDigest.getInstance("SHA-256")
-                md.update(salt)
-                MessageDigest.isEqual(md.digest(clean.toByteArray(Charsets.UTF_8)), expected)
-            }
-        } catch (_: Exception) {
-            false
-        }
-    }
 
     // --- Friend code (long random secret held by someone else) ---
 
@@ -93,11 +54,8 @@ object SecurityUtils {
         }
     }
 
-    /** True if [stored] should be re-hashed with the current scheme after a successful verify. */
-    fun needsRehash(stored: String?): Boolean = stored != null && !stored.startsWith("$PREFIX$")
-
-    private fun pbkdf2(pin: String, salt: ByteArray, iterations: Int): ByteArray {
-        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, KEY_LENGTH_BITS)
+    private fun pbkdf2(secret: String, salt: ByteArray, iterations: Int): ByteArray {
+        val spec = PBEKeySpec(secret.toCharArray(), salt, iterations, KEY_LENGTH_BITS)
         return try {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         } finally {

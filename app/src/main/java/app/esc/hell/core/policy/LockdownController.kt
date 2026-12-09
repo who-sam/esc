@@ -64,7 +64,7 @@ object LockdownController {
     }
 
     /** Applies (or re-applies) the full lockdown. Safe to call repeatedly. */
-    fun apply(context: Context, filter: DnsFilter) {
+    fun apply(context: Context, filter: DnsFilter, blockAllBrowsers: Boolean = false) {
         if (!isDeviceOwner(context)) return
         val app = context.applicationContext
         val dpm = dpm(app) ?: return
@@ -79,7 +79,7 @@ object LockdownController {
             runCatching { dpm.setUserControlDisabledPackages(admin, listOf(pkg)) }
         }
         runCatching { dpm.setApplicationRestrictions(admin, CHROME, chromePolicy()) }
-        hideOtherBrowsers(app)
+        hideOtherBrowsers(app, includeChrome = blockAllBrowsers)
 
         if (Build.VERSION.SDK_INT >= 29) {
             io.execute {
@@ -128,8 +128,12 @@ object LockdownController {
         }.getOrDefault(false)
     }
 
-    /** Hides every installed browser except Chrome. Returns the packages hidden this time. */
-    fun hideOtherBrowsers(context: Context): Set<String> {
+    /**
+     * Hides every installed browser except Chrome (Chrome too when [includeChrome]). Returns the
+     * packages hidden this time. Chrome is only hidden on Android 10+, where it no longer provides
+     * the system WebView that other apps render pages with.
+     */
+    fun hideOtherBrowsers(context: Context, includeChrome: Boolean = false): Set<String> {
         if (!isDeviceOwner(context)) return emptySet()
         val dpm = dpm(context) ?: return emptySet()
         val admin = admin(context)
@@ -137,7 +141,9 @@ object LockdownController {
         val installed = runCatching {
             context.packageManager.getInstalledApplications(0).map { it.packageName }
         }.getOrDefault(emptyList())
-        val browsers = (findBrowserPackages(context) + installed.filter { it in KNOWN_BROWSERS }) - CHROME - context.packageName
+        val keepChrome = !includeChrome || Build.VERSION.SDK_INT < 29
+        val browsers = (findBrowserPackages(context) + installed.filter { it in KNOWN_BROWSERS } + CHROME)
+            .filter { it in installed } - context.packageName - (if (keepChrome) setOf(CHROME) else emptySet())
         val newlyHidden = browsers.filter { p -> runCatching { dpm.setApplicationHidden(admin, p, true) }.getOrDefault(false) }.toSet()
         if (newlyHidden.isNotEmpty()) storage.setHiddenPackages(storage.getHiddenPackages() + newlyHidden)
         return newlyHidden
@@ -170,6 +176,21 @@ object LockdownController {
     // "File browser", "photo browser" etc. are not web browsers.
     private val NOT_WEB_HINTS = listOf("file", "explorer", "photo", "music", "media", "gallery", "document", "manager")
 
+    const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+    const val PLAY_STORE = "com.android.vending"
+
+    /** App stores, closed when the user chooses to block them (Google Play first). */
+    val APP_STORES = setOf(
+        PLAY_STORE, "com.sec.android.app.samsungapps", "com.huawei.appmarket", "com.xiaomi.mipicks",
+        "com.xiaomi.market", "com.xiaomi.discover", "com.heytap.market", "com.oppo.market", "com.bbk.appstore",
+        "com.vivo.appstore", "com.transsnet.store", "com.amazon.venezia", "org.fdroid.fdroid", "org.fdroid.basic",
+        "com.aurora.store", "com.looker.droidify", "com.machiav3lli.fdroid", "dev.imranr.obtainium",
+        "com.apkpure.aegon", "com.uptodown", "com.farsitel.bazaar", "ir.mservices.market", "ru.vk.store",
+        "com.qooapp.qoohelper", "com.taptap.global", "com.apkmirror.helper.prod"
+    )
+
+    fun isAppStore(pkg: String): Boolean = pkg in APP_STORES
+
     /** Hidden-profile launchers (a second phone inside the phone, where a browser could hide). */
     val HIDDEN_SPACE_APPS = setOf(
         "com.samsung.knox.securefolder",   // Samsung Secure Folder
@@ -181,8 +202,10 @@ object LockdownController {
     )
 
     /** True for any browser other than Chrome (by link query result, known list or package name), or a hidden-space app. */
-    fun isOtherBrowser(pkg: String, linkBrowsers: Set<String>, ownPackage: String): Boolean {
-        if (pkg == CHROME || pkg == ownPackage) return false
+    fun isOtherBrowser(pkg: String, linkBrowsers: Set<String>, ownPackage: String, includeChrome: Boolean = false): Boolean {
+        if (pkg == ownPackage) return false
+        // With no browser allowed, the Google app goes too: its search results open pages inside it.
+        if (pkg == CHROME || pkg == GOOGLE_APP) return includeChrome
         if (pkg in linkBrowsers || pkg in KNOWN_BROWSERS || pkg in HIDDEN_SPACE_APPS) return true
         val p = pkg.lowercase()
         return BROWSER_NAME_HINTS.any { p.contains(it) } &&

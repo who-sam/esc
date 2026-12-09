@@ -15,10 +15,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         try {
-            val repo = context.escRepository()
-            repo.checkAndCompleteExpiredSession()
-            repo.syncLockdown()
-            Log.d(TAG, "Direct-boot state restored on $action (strict=${repo.isStrictLockCurrentlyEnforced()})")
+            context.escRepository().syncLockdown()
+            Log.d(TAG, "Direct-boot state restored on $action")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to restore esc state on $action", e)
         }

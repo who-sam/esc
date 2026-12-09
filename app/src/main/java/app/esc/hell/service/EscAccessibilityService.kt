@@ -13,27 +13,21 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import app.esc.hell.core.platform.escRepository
-import app.esc.hell.core.platform.getInstalledImePackages
-import app.esc.hell.core.platform.getLauncherPackages
 import app.esc.hell.core.platform.isDeviceLocked
 import app.esc.hell.core.platform.isScreenInteractive
 import app.esc.hell.core.platform.vibrateShort
 import app.esc.hell.data.EscRepository
 import app.esc.hell.data.InstalledAppsProvider
-import app.esc.hell.data.PinCheck
 import app.esc.hell.core.policy.LockdownController
 import app.esc.hell.domain.ContentFilter
 import app.esc.hell.domain.MultiWindowDetector
+import app.esc.hell.domain.SocialMedia
 import app.esc.hell.core.platform.PhraseBookProvider
 import app.esc.hell.domain.TamperGuardDetector
 import app.esc.hell.domain.WindowSnapshot
-import app.esc.hell.model.BlockDecision
-import app.esc.hell.model.BlockSource
-import app.esc.hell.model.StrictnessMode
 
 @SuppressLint("AccessibilityPolicy")
 class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
@@ -41,12 +35,6 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     private lateinit var repository: EscRepository
     private val mainHandler = Handler(Looper.getMainLooper())
     private var overlayManager: BlockOverlayManager? = null
-    private var imePackages: Set<String> = emptySet()
-    private var excludedPackages: Set<String> = MultiWindowDetector.DEFAULT_SYSTEM_EXCLUDED_PACKAGES
-
-    private var lastStatPackage: String? = null
-    private var lastStatTimeMs = 0L
-    private var lastCollapseMs = 0L
     private var lastTamperMs = 0L
     private var lastEvalUptime = 0L
     private var evalPending = false
@@ -54,6 +42,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     private var systemUiCheckUntilUptime = 0L
     private var lastContentBlockMs = 0L
     private var contentBlockStreak = 0
+    private var lastPageScanUptime = 0L
 
     private val evalRunnable = Runnable {
         evalPending = false
@@ -71,11 +60,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    repository.onDeviceScreenOff()
-                    lastStatPackage = null
-                    overlayManager?.hide()
-                }
+                Intent.ACTION_SCREEN_OFF -> overlayManager?.hide()
 
                 Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
                     refreshPackageSets()
@@ -106,7 +91,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
         repository = escRepository()
         PhraseBookProvider.init(applicationContext)
         refreshPackageSets()
-        overlayManager = BlockOverlayManager(this, this, repository.pinLockout)
+        overlayManager = BlockOverlayManager(this, this)
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -141,8 +126,6 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     }
 
     private fun refreshPackageSets() {
-        imePackages = getInstalledImePackages()
-        excludedPackages = MultiWindowDetector.DEFAULT_SYSTEM_EXCLUDED_PACKAGES + getLauncherPackages()
         browserPackages = runCatching { LockdownController.findBrowserPackages(this) }.getOrDefault(emptySet()) - packageName
     }
 
@@ -153,7 +136,8 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
             serviceInfo = (serviceInfo ?: AccessibilityServiceInfo()).apply {
                 eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                     AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
-                    AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                    AccessibilityEvent.TYPE_WINDOWS_CHANGED or
+                    AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
                 feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
                 packageNames = null
                 notificationTimeout = 80
@@ -176,26 +160,35 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || !repository.isProtectionActive()) return
+        val pkg = event.packageName?.toString()
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> requestEvaluation(immediate = true)
 
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                // Chrome has its own address-bar handling in evaluate(); esc's own fields (blocked
+                // words) must stay typeable.
+                if (pkg != null && pkg != packageName && pkg != LockdownController.CHROME && !event.isPassword) {
+                    try {
+                        checkTypedText(event)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "typed text check failed", e)
+                    }
+                }
+            }
+
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 // Content changes are only interesting inside Settings / installer (tamper pages
-                // are often in-place navigations) and, while protection is on, in the browser
-                // address bar and the power menu. Everything else is covered by window events.
-                val pkg = event.packageName?.toString()
-                if (TamperGuardDetector.isMonitoredPackage(pkg) && repository.isAntiTamperActiveNow()) {
-                    requestEvaluation(immediate = false)
-                } else if (repository.isProtectionActive() && (pkg == LockdownController.CHROME || pkg in POWER_MENU_PACKAGES)) {
-                    if (pkg in POWER_MENU_PACKAGES) systemUiCheckUntilUptime = SystemClock.uptimeMillis() + 1_500L
+                // are often in-place navigations), the browser address bar and the power menu.
+                // Everything else is covered by window events.
+                if (TamperGuardDetector.isMonitoredPackage(pkg) || pkg == LockdownController.CHROME || pkg in POWER_MENU_PACKAGES) {
                     requestEvaluation(immediate = false)
                 }
             }
         }
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.packageName?.toString() in POWER_MENU_PACKAGES && repository.isProtectionActive()
+        if (pkg in POWER_MENU_PACKAGES &&
+            (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         ) {
             systemUiCheckUntilUptime = SystemClock.uptimeMillis() + 1_500L
         }
@@ -220,21 +213,11 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     }
 
     private fun evaluate() {
+        // Protection off: nothing to enforce, the service stays idle.
+        if (!repository.isProtectionActive()) return
+        if (!isScreenInteractive() || isDeviceLocked()) return
+
         val now = System.currentTimeMillis()
-        repository.checkAndCompleteExpiredSession(now)
-
-        if (!isScreenInteractive() || isDeviceLocked()) {
-            if (overlayManager?.currentAlertKind == OverlayAlertKind.STANDARD_BLOCK) overlayManager?.hide()
-            return
-        }
-
-        val tamperActive = repository.isAntiTamperActiveNow(now)
-        val enforcing = repository.hasAnyEnforcement()
-        if (!tamperActive && !enforcing) {
-            if (overlayManager?.currentAlertKind == OverlayAlertKind.STANDARD_BLOCK) overlayManager?.hide()
-            return
-        }
-
         val windowList = try {
             windows
         } catch (_: Exception) {
@@ -242,96 +225,72 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
         }
         val snapshots = MultiWindowDetector.captureSnapshots(windowList)
 
-        if (tamperActive && checkTamper(snapshots, now)) return
-        if (repository.isProtectionActive() && checkProtection(windowList, snapshots, now)) return
-        if (!enforcing) {
-            if (overlayManager?.currentAlertKind == OverlayAlertKind.STANDARD_BLOCK) overlayManager?.hide()
-            return
-        }
-
-        val (displayW, displayH) = physicalDisplaySize()
-        val decisions = HashMap<String, BlockDecision?>()
-        val analysis = MultiWindowDetector.analyzeWindows(
-            snapshots = snapshots,
-            displayWidth = displayW,
-            displayHeight = displayH,
-            ownPackageName = packageName,
-            imePackages = imePackages,
-            excludedSystemPackages = excludedPackages,
-            isPackageBlocked = { pkg ->
-                decisions.getOrPut(pkg) { repository.evaluatePackage(pkg, now) }?.isBlocked == true
-            }
-        )
-
-        if (analysis.visibleAppPackages.isEmpty()) {
-            // Transitional / launcher-only frame. Drop the block overlay only if we can see the
-            // launcher (i.e. the blocked app is really gone).
-            val launcherVisible = snapshots.any { it.packageName != null && it.packageName in excludedPackages && it.windowType == MultiWindowDetector.TYPE_APPLICATION }
-            if (launcherVisible) {
-                repository.clearCurrentPinUnlock()
-                if (overlayManager?.currentAlertKind == OverlayAlertKind.STANDARD_BLOCK) overlayManager?.hide()
-            }
-            return
-        }
-
-        // A PIN-unlocked app that left the screen locks again.
-        repository.currentlyPinUnlockedPackage?.let { unlocked ->
-            if (unlocked !in analysis.visibleAppPackages) repository.clearCurrentPinUnlock()
-        }
-
-        val blocked = analysis.blockedPackagesOnScreen
-        if (blocked.isEmpty()) {
-            if (overlayManager?.currentAlertKind == OverlayAlertKind.STANDARD_BLOCK) overlayManager?.hide()
-            return
-        }
-
-        val winner = blocked
-            .mapNotNull { decisions[it] }
-            .filter { it.isBlocked }
-            .maxByOrNull { it.strictness.rank }
-            ?: return
-
-        if (analysis.isSplitScreenBypassAttempt) {
-            handleMultiWindow(winner, analysis.pipBlockedWindowIds, windowList, now)
-            return
-        }
-
-        val isNew = overlayManager?.showOrUpdate(buildPayload(winner, OverlayAlertKind.STANDARD_BLOCK)) == true
-        if (isNew) recordBlockDebounced(winner.packageName, splitScreen = false, now = now)
+        if (checkTamper(snapshots, now)) return
+        if (checkProtection(windowList, snapshots, now)) return
+        checkInAppPages(windowList, now)
     }
 
-    private fun handleMultiWindow(
-        winner: BlockDecision,
-        pipWindowIds: List<Int>,
-        windowList: List<android.view.accessibility.AccessibilityWindowInfo>?,
-        now: Long
-    ) {
-        if (now - lastCollapseMs < COLLAPSE_DEBOUNCE_MS) return
-        lastCollapseMs = now
-        vibrateShort(60L)
-
-        var dismissedPip = false
-        if (pipWindowIds.isNotEmpty()) {
-            windowList?.filter { it.id in pipWindowIds }?.forEach { w ->
-                try {
-                    if (w.root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) == true) dismissedPip = true
-                } catch (_: Exception) {
-                }
+    /**
+     * Search boxes in any app (YouTube, X, the Google app, Telegram...): what's typed goes through
+     * the same filter as Chrome's address bar. Only short entries count, so a long note or message
+     * isn't judged by one word in it.
+     */
+    private fun checkTypedText(event: AccessibilityEvent) {
+        if (!isScreenInteractive() || isDeviceLocked()) return
+        val text = event.text?.joinToString(" ")?.trim().orEmpty()
+        if (text.length < 2 || text.length > MAX_TYPED_LENGTH) return
+        val reason = ContentFilter.check(text, repository.state.value.protection.customWords) ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastContentBlockMs < CONTENT_DEBOUNCE_MS) return
+        lastContentBlockMs = now
+        Log.i(TAG, "Protection: typed text blocked in ${event.packageName} ($reason)")
+        val field = event.source
+        if (field != null && field.isEditable) {
+            val args = android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
             }
+            field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
         }
-        if (!dismissedPip) performGlobalAction(GLOBAL_ACTION_HOME)
-
-        recordBlockDebounced(winner.packageName, splitScreen = true, now = now)
-        overlayManager?.showOrUpdate(
-            buildPayload(winner, OverlayAlertKind.SPLIT_SCREEN_INTERCEPTED).copy(
-                alertReason = if (pipWindowIds.isNotEmpty()) {
-                    "Picture-in-picture is off for blocked apps."
-                } else {
-                    "Split-screen and pop-up windows are off for blocked apps."
-                }
-            )
-        )
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        repository.recordContentBlocked()
+        vibrateShort(40L)
+        showBlockedNotice()
     }
+
+    /**
+     * Pages opened inside other apps (Instagram, Telegram, X... show links in their own built-in
+     * browser): when a window holds a web view, its address / title texts are checked against the
+     * blocked sites. Throttled, because it walks the window.
+     */
+    private fun checkInAppPages(windowList: List<android.view.accessibility.AccessibilityWindowInfo>?, now: Long) {
+        val uptime = SystemClock.uptimeMillis()
+        if (uptime - lastPageScanUptime < PAGE_SCAN_INTERVAL_MS) return
+        lastPageScanUptime = uptime
+        val roots = windowList?.mapNotNull { w ->
+            if (w.type != MultiWindowDetector.TYPE_APPLICATION) return@mapNotNull null
+            val root = try { w.root } catch (_: Exception) { null } ?: return@mapNotNull null
+            val pkg = root.packageName?.toString()
+            if (pkg == null || pkg == packageName || pkg == LockdownController.CHROME || TamperGuardDetector.isMonitoredPackage(pkg)) null else root
+        }.orEmpty()
+        for (root in roots) {
+            val scan = TamperGuardDetector.collectWebViewTexts(root, maxNodes = 150) ?: continue
+            val reason = ContentFilter.checkSites(scan) ?: continue
+            if (now - lastContentBlockMs < CONTENT_DEBOUNCE_MS) return
+            lastContentBlockMs = now
+            Log.i(TAG, "Protection: in-app page blocked in ${root.packageName} ($reason)")
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            repository.recordContentBlocked()
+            vibrateShort(40L)
+            showBlockedNotice()
+            return
+        }
+    }
+
+    private fun showBlockedNotice() = showProtectionNotice(
+        title = "Not this one",
+        reason = "That's on esc's blocked list, so it's closed. The urge peaks and then fades. Give it ten minutes.",
+        kind = OverlayAlertKind.CONTENT_BLOCKED
+    )
 
     private fun checkTamper(snapshots: List<WindowSnapshot>, now: Long): Boolean {
         val monitoredPkgs = snapshots
@@ -341,7 +300,6 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
             .toSet()
         if (monitoredPkgs.isEmpty()) return false
 
-        val strict = repository.isStrictLockCurrentlyEnforced()
         for (pkg in monitoredPkgs) {
             val texts = ArrayList<String>()
             var title: String? = null
@@ -360,10 +318,10 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
                 packageName = pkg,
                 visibleTexts = texts,
                 ownPackageName = packageName,
-                strictActive = strict,
-                protectionActive = repository.isProtectionActive(),
+                protectionActive = true,
                 phrases = PhraseBookProvider.current,
-                pageTitle = title
+                pageTitle = title,
+                blockInstalls = repository.state.value.protection.blockAppStores
             )
             if (result.isTamperAttempt) {
                 if (now - lastTamperMs > TAMPER_DEBOUNCE_MS) {
@@ -372,23 +330,13 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
                     vibrateShort(60L)
                     performGlobalAction(GLOBAL_ACTION_BACK)
                     mainHandler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 150L)
-                    overlayManager?.showOrUpdate(
-                        OverlayPayload(
-                            packageName = packageName,
-                            appLabel = "esc",
-                            strictness = StrictnessMode.STRICT,
-                            source = BlockSource.APP_LOCK,
-                            sourceLabel = "Anti-tamper",
-                            remainingMs = null,
-                            alertKind = OverlayAlertKind.TAMPER_INTERCEPTED,
-                            alertReason = when {
-                                repository.isProtectionActive() ->
-                                    "Protection is on, so this setting stays locked. Your friend's code turns it off."
-                                strict -> "A strict lock is running. This page opens again when it ends."
-                                else -> "Turn off anti-tamper inside esc first."
-                            },
-                            themePreference = repository.state.value.themePreference
-                        )
+                    repository.recordTamperBlocked()
+                    showProtectionNotice(
+                        title = if (result.reason == "install_blocked") "Installing apps is off" else "This setting is locked",
+                        reason = if (result.reason == "install_blocked")
+                            "You chose to keep app stores closed while protection is on, so new apps can't be installed."
+                        else
+                            "Protection is on, so this setting stays locked. Your friend's code turns it off."
                     )
                 }
                 return true
@@ -414,13 +362,21 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
                 if (root.packageName?.toString() in POWER_MENU_PACKAGES) sysTexts += TamperGuardDetector.collectWindowTexts(root, maxNodes = 120)
             }
             if (TamperGuardDetector.isSafeModePrompt(sysTexts, PhraseBookProvider.current)) {
+                // Always back out (the prompt must never stay up), but count and notify once per
+                // attempt. The notice waits for the second BACK, or that BACK would close it too.
                 performGlobalAction(GLOBAL_ACTION_BACK)
                 mainHandler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 150L)
-                showProtectionNotice(
-                    title = "Safe mode is off",
-                    reason = "Protection is on, so esc keeps running. Your friend's code turns it off."
-                )
-                Log.i(TAG, "Protection: safe mode prompt dismissed")
+                if (now - lastTamperMs > TAMPER_DEBOUNCE_MS) {
+                    lastTamperMs = now
+                    repository.recordTamperBlocked()
+                    mainHandler.postDelayed({
+                        showProtectionNotice(
+                            title = "Safe mode is off",
+                            reason = "Protection is on, so esc keeps running. Your friend's code turns it off."
+                        )
+                    }, 450L)
+                    Log.i(TAG, "Protection: safe mode prompt dismissed")
+                }
                 return true
             }
         }
@@ -430,25 +386,64 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
             .mapNotNull { it.packageName }
             .toSet()
 
-        // 2. Any browser other than Chrome.
-        val otherBrowser = appPkgs.firstOrNull { LockdownController.isOtherBrowser(it, browserPackages, packageName) }
+        // 2. App stores, when the user chose to close them.
+        val prot = repository.state.value.protection
+        val store = if (prot.blockAppStores) appPkgs.firstOrNull { LockdownController.isAppStore(it) } else null
+        if (store != null) {
+            if (now - lastTamperMs > TAMPER_DEBOUNCE_MS) {
+                lastTamperMs = now
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                repository.recordTamperBlocked()
+                showProtectionNotice(
+                    title = "${InstalledAppsProvider.getAppLabelByPackage(this, store)} is off",
+                    reason = "You chose to keep app stores closed while protection is on. Your apps still work.",
+                    pkg = store
+                )
+            }
+            return true
+        }
+
+        // 2b. Social media apps, when the user chose to close them.
+        val social = if (prot.blockSocialMedia) appPkgs.firstOrNull { SocialMedia.isApp(it) } else null
+        if (social != null) {
+            if (now - lastTamperMs > TAMPER_DEBOUNCE_MS) {
+                lastTamperMs = now
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                repository.recordTamperBlocked()
+                showProtectionNotice(
+                    title = "${InstalledAppsProvider.getAppLabelByPackage(this, social)} is off",
+                    reason = SOCIAL_REASON,
+                    pkg = social
+                )
+            }
+            return true
+        }
+
+        // 3. Any browser other than Chrome (or Chrome too, when the user chose no browser at all).
+        val blockAll = prot.blockAllBrowsers
+        val otherBrowser = appPkgs.firstOrNull {
+            LockdownController.isOtherBrowser(it, browserPackages, packageName, includeChrome = blockAll)
+        }
         if (otherBrowser != null) {
             if (now - lastTamperMs > TAMPER_DEBOUNCE_MS) {
                 lastTamperMs = now
                 performGlobalAction(GLOBAL_ACTION_HOME)
+                repository.recordTamperBlocked()
                 showProtectionNotice(
                     title = "${InstalledAppsProvider.getAppLabelByPackage(this, otherBrowser)} is off",
-                    reason = if (otherBrowser in LockdownController.HIDDEN_SPACE_APPS)
-                        "While protection is on, hidden spaces and app clones stay closed. A browser could hide there."
-                    else
-                        "While protection is on, Chrome is the only browser. It has the filter.",
+                    reason = when {
+                        otherBrowser in LockdownController.HIDDEN_SPACE_APPS ->
+                            "While protection is on, hidden spaces and app clones stay closed. A browser could hide there."
+                        blockAll -> "You chose to keep every browser closed while protection is on, Chrome too."
+                        else -> "While protection is on, Chrome is the only browser. It has the filter."
+                    },
                     pkg = otherBrowser
                 )
             }
             return true
         }
 
-        // 3. Chrome: address bar + filter-weakening pages.
+        // 4. Chrome: address bar + filter-weakening pages.
         if (LockdownController.CHROME !in appPkgs) {
             contentBlockStreak = 0
             return false
@@ -464,17 +459,47 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
                 null
             }
             val barText = bar?.text?.toString()
-            val reason = ContentFilter.check(barText, repository.state.value.protection.customWords)
+            val words = repository.state.value.protection.customWords
+            // A search box inside the page (google.com, youtube.com...) is typed into without the
+            // address bar ever seeing it, so the focused text field counts too.
+            val field = try {
+                root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    ?.takeIf { it.isEditable && it.viewIdResourceName != "${LockdownController.CHROME}:id/url_bar" }
+            } catch (_: Exception) {
+                null
+            }
+            // Social sites in the address bar, when social media is closed.
+            val socialSite = if (prot.blockSocialMedia) SocialMedia.siteIn(barText) else null
+            if (socialSite != null) {
+                if (now - lastTamperMs > TAMPER_DEBOUNCE_MS) {
+                    lastTamperMs = now
+                    Log.i(TAG, "Protection: social site $socialSite")
+                    if (bar != null && bar.isFocused && bar.isEditable) {
+                        val args = android.os.Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
+                        }
+                        bar.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    }
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    repository.recordTamperBlocked()
+                    showProtectionNotice(title = "$socialSite is off", reason = SOCIAL_REASON)
+                }
+                return true
+            }
+            val barReason = ContentFilter.check(barText, words)
+            val fieldReason = if (barReason == null) ContentFilter.check(field?.text?.toString(), words) else null
+            val reason = barReason ?: fieldReason
+            val typedInto = if (barReason != null) bar else field
             if (reason != null) {
                 if (now - lastContentBlockMs < CONTENT_DEBOUNCE_MS) return true
                 lastContentBlockMs = now
                 contentBlockStreak++
                 Log.i(TAG, "Protection: blocked content ($reason)")
-                if (bar != null && bar.isFocused && bar.isEditable) {
+                if (typedInto != null && typedInto.isFocused && typedInto.isEditable) {
                     val args = android.os.Bundle().apply {
                         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
                     }
-                    bar.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    typedInto.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
                     performGlobalAction(GLOBAL_ACTION_BACK)
                 } else if (contentBlockStreak >= 3) {
                     performGlobalAction(GLOBAL_ACTION_HOME)
@@ -484,11 +509,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
                 }
                 repository.recordContentBlocked()
                 vibrateShort(40L)
-                showProtectionNotice(
-                    title = "Not this one",
-                    reason = "That's on esc's blocked list, so it's closed. The urge peaks and then fades. Give it ten minutes.",
-                    kind = OverlayAlertKind.CONTENT_BLOCKED
-                )
+                showBlockedNotice()
                 return true
             }
             val pageReason = TamperGuardDetector.evaluateBrowserPage(TamperGuardDetector.collectWindowTexts(root, maxNodes = 160), PhraseBookProvider.current)
@@ -497,6 +518,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
                     lastTamperMs = now
                     Log.i(TAG, "Protection: $pageReason")
                     performGlobalAction(GLOBAL_ACTION_BACK)
+                    repository.recordTamperBlocked()
                     showProtectionNotice(
                         title = if (pageReason == "incognito_blocked") "Incognito is off" else "This setting is locked",
                         reason = "Protection is on, so Chrome stays filtered."
@@ -512,17 +534,13 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
     private fun showProtectionNotice(
         title: String,
         reason: String,
-        kind: OverlayAlertKind = OverlayAlertKind.TAMPER_INTERCEPTED,
+        kind: OverlayAlertKind = OverlayAlertKind.NOTICE,
         pkg: String = packageName
     ) {
         overlayManager?.showOrUpdate(
             OverlayPayload(
                 packageName = pkg,
                 appLabel = "esc",
-                strictness = StrictnessMode.STRICT,
-                source = BlockSource.APP_LOCK,
-                sourceLabel = "Protection",
-                remainingMs = null,
                 alertKind = kind,
                 alertTitle = title,
                 alertReason = reason,
@@ -531,65 +549,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
         )
     }
 
-    private fun buildPayload(decision: BlockDecision, kind: OverlayAlertKind) = OverlayPayload(
-        packageName = decision.packageName,
-        appLabel = InstalledAppsProvider.getAppLabelByPackage(this, decision.packageName),
-        appIcon = InstalledAppsProvider.getIconByPackage(this, decision.packageName),
-        strictness = decision.strictness,
-        source = decision.source,
-        sourceLabel = decision.sourceLabel,
-        remainingMs = decision.remainingMs,
-        totalMs = decision.totalMs,
-        alertKind = kind,
-        themePreference = repository.state.value.themePreference
-    )
-
-    private fun recordBlockDebounced(pkg: String, splitScreen: Boolean, now: Long) {
-        if (pkg == lastStatPackage && now - lastStatTimeMs < STAT_DEBOUNCE_MS) return
-        lastStatPackage = pkg
-        lastStatTimeMs = now
-        repository.recordBlockedAttempt(isSplitScreenAttempt = splitScreen)
-    }
-
-    private fun physicalDisplaySize(): Pair<Int, Int> {
-        val wm = getSystemService(WindowManager::class.java)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
-            val b = wm.maximumWindowMetrics.bounds
-            b.width() to b.height()
-        } else {
-            val dm = resources.displayMetrics
-            dm.widthPixels to dm.heightPixels
-        }
-    }
-
     // --- OverlayActionListener ---
-
-    override fun onVerifyPin(packageName: String, pin: String): PinCheck {
-        val result = repository.checkMasterPin(pin)
-        if (result is PinCheck.Ok) {
-            vibrateShort(20L)
-            repository.grantPinUnlock(packageName)
-            overlayManager?.hide()
-        } else {
-            vibrateShort(60L)
-        }
-        return result
-    }
-
-    override fun onFrictionCompleted(packageName: String) {
-        vibrateShort(30L)
-        repository.grantFrictionUnlock(packageName)
-        overlayManager?.hide()
-    }
-
-    override fun onGoHome(packageName: String, countAsWalkAway: Boolean) {
-        if (countAsWalkAway) repository.recordWalkAway()
-        // Keep the overlay up until the blocked app is really gone (no flash of its content);
-        // the evaluation loop removes it once the launcher is in front.
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        mainHandler.postDelayed({ requestEvaluation(immediate = true) }, 350L)
-        mainHandler.postDelayed({ requestEvaluation(immediate = true) }, 900L)
-    }
 
     override fun onOpenUrgeHelp() {
         overlayManager?.hide()
@@ -639,10 +599,12 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener {
         private const val TAG = "EscA11y"
         private const val WATCHDOG_INTERVAL_MS = 1_000L
         private const val MIN_EVAL_GAP_MS = 120L
-        private const val COLLAPSE_DEBOUNCE_MS = 1_200L
         private const val TAMPER_DEBOUNCE_MS = 1_500L
-        private const val STAT_DEBOUNCE_MS = 5_000L
         private const val CONTENT_DEBOUNCE_MS = 1_200L
+        private const val PAGE_SCAN_INTERVAL_MS = 2_000L
+        private const val SOCIAL_REASON = "You chose to keep social media and Telegram closed while protection is on."
+        /** Longer typed text is a message or a note, not a search. */
+        private const val MAX_TYPED_LENGTH = 160
         /** The power menu lives in System UI; the "Reboot to safe mode" dialog belongs to "android". */
         private val POWER_MENU_PACKAGES = setOf("com.android.systemui", "android")
 

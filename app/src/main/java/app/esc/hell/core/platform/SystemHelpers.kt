@@ -13,7 +13,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import android.view.inputmethod.InputMethodManager
 import app.esc.hell.EscApplication
 import app.esc.hell.core.receiver.EscDeviceAdminReceiver
 import app.esc.hell.data.EscRepository
@@ -31,6 +30,12 @@ fun Context.escRepository(): EscRepository {
 fun Context.isDeviceLocked(): Boolean {
     val km = getSystemService(KeyguardManager::class.java)
     return km?.isKeyguardLocked == true
+}
+
+/** True when the phone has a secure lock screen (PIN, pattern, password, biometrics). */
+fun Context.isDeviceSecure(): Boolean {
+    val km = getSystemService(KeyguardManager::class.java)
+    return km?.isDeviceSecure == true
 }
 
 fun Context.isScreenInteractive(): Boolean {
@@ -74,7 +79,7 @@ fun Context.requestDeviceAdminIntent(): Intent {
         putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component)
         putExtra(
             DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-            "Prevents impulsive uninstallation of esc while anti-tamper protection is active."
+            "Keeps esc from being uninstalled while protection is on."
         )
     }
 }
@@ -123,37 +128,6 @@ fun Context.openAppInfo(pkg: String = packageName) {
             }
         )
     } catch (_: Exception) {
-    }
-}
-
-/** Packages that can act as a home screen. Never lockable (locking the launcher bricks the phone). */
-fun Context.getLauncherPackages(): Set<String> {
-    return try {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        packageManager.queryIntentActivities(intent, 0)
-            .mapNotNullTo(mutableSetOf()) { it.activityInfo?.packageName }
-    } catch (_: Exception) {
-        emptySet()
-    }
-}
-
-fun Context.launchHomeScreen() {
-    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-        addCategory(Intent.CATEGORY_HOME)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-    }
-    try {
-        startActivity(homeIntent)
-    } catch (_: Exception) {
-    }
-}
-
-fun Context.getInstalledImePackages(): Set<String> {
-    return try {
-        val imm = getSystemService(InputMethodManager::class.java)
-        imm?.enabledInputMethodList?.mapTo(mutableSetOf()) { it.packageName } ?: emptySet()
-    } catch (_: Exception) {
-        emptySet()
     }
 }
 

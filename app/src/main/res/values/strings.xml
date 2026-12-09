@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">esc</string>
-    <string name="app_tagline">escape from hell</string>
     <string name="accessibility_service_label">esc</string>
-    <string name="accessibility_service_description">Monitors active and split-screen windows to block distracting apps and enforce your focus commitments.</string>
-    <string name="device_admin_description">Prevents impulsive uninstallation of esc while anti-tamper protection is enabled.</string>
+    <!-- TamperGuardDetector.SERVICE_DESCRIPTION_MARKER matches this text: keep them in step. -->
+    <string name="accessibility_service_description">Keeps blocked sites closed in Chrome and in other apps\' search boxes, keeps other browsers closed, and stops protection from being switched off in Settings while it\'s on.</string>
+    <string name="device_admin_description">Keeps esc from being uninstalled while protection is on.</string>
 </resources>

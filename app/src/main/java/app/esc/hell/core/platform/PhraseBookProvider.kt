@@ -80,7 +80,7 @@ object PhraseBookProvider {
                 if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toString() else @Suppress("DEPRECATION") info.versionCode.toString()
             }.getOrDefault("-")
         }
-        return "${locale.toLanguageTag()}|$versions|v6"
+        return "${locale.toLanguageTag()}|$versions|v7"
     }
 
     /** Translations only (English is always included separately). */
@@ -89,7 +89,8 @@ object PhraseBookProvider {
             appInfoActions = emptySet(), deactivateAdmin = emptySet(), accessibilityToggle = emptySet(),
             devOptions = emptySet(), privateDns = emptySet(), vpn = emptySet(), factoryReset = emptySet(),
             users = emptySet(), privateSpaceSetup = emptySet(), dateTime = emptySet(), dateTimeTitle = emptySet(), safeMode = emptySet(),
-            browserSecureDns = emptySet(), incognito = emptySet(), uninstallDialog = emptySet()
+            browserSecureDns = emptySet(), incognito = emptySet(), uninstallDialog = emptySet(),
+            installDialog = emptySet()
         )
         if (locale.language == "en") return book
 
@@ -198,5 +199,6 @@ object PhraseBookProvider {
         Category.BROWSER_DNS -> b.browserSecureDns
         Category.INCOGNITO -> b.incognito
         Category.UNINSTALL -> b.uninstallDialog
+        Category.INSTALL -> b.installDialog
     }
 }

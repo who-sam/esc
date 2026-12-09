@@ -12,9 +12,7 @@ import app.esc.hell.core.platform.escRepository
 class EscDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
-        val repo = context.escRepository()
-        repo.setAntiTamperEnabled(true)
-        repo.syncLockdown()
+        context.escRepository().syncLockdown()
     }
 
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {

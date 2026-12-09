@@ -10,9 +10,9 @@ data class TamperCheckResult(
 /**
  * Detects the few system screens that could switch esc off: esc's own accessibility page, esc's
  * App-info page (force stop / uninstall / clear storage), the uninstall dialog for esc and the
- * device-admin deactivation page for esc. During STRICT locks and protection the Date & time page
- * is blocked too, so the clock can't be moved. While protection is on, loophole pages (developer
- * options, Private DNS, VPN, factory reset, users, private space) are blocked as well.
+ * device-admin deactivation page for esc. The Date & time page is blocked too, so the clock can't be
+ * moved, and so are loophole pages (developer options, Private DNS, VPN, factory reset, users,
+ * private space). The service only runs these checks while protection is on.
  *
  * Matching uses a [PhraseBook]: English plus the phone's own translations, so it works in any
  * system language. Everything else in Settings stays usable.
@@ -36,8 +36,11 @@ object TamperGuardDetector {
 
     private val WHOLE_WORD_ESC = Regex("""(?<![\p{L}\p{N}_.])esc(?![\p{L}\p{N}_])""", RegexOption.IGNORE_CASE)
 
-    /** A phrase unique to esc's accessibility-service description (strings.xml, not translated). */
-    const val SERVICE_DESCRIPTION_MARKER = "block distracting apps"
+    /**
+     * A phrase unique to esc's accessibility-service description (strings.xml, not translated).
+     * Keep in step with `accessibility_service_description`.
+     */
+    const val SERVICE_DESCRIPTION_MARKER = "keeps blocked sites closed in chrome"
 
     fun isMonitoredPackage(packageName: String?): Boolean =
         packageName != null && packageName in MONITORED_PACKAGES
@@ -106,6 +109,30 @@ object TamperGuardDetector {
         return null
     }
 
+    /**
+     * Texts of a window that contains a web view (an app's built-in browser), or null when it has
+     * none. Breadth-first, so the app's own toolbar (address / page title) comes first.
+     */
+    fun collectWebViewTexts(root: AccessibilityNodeInfo?, maxNodes: Int = 150): List<String>? {
+        if (root == null) return null
+        val texts = ArrayList<String>(32)
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        var hasWebView = false
+        while (queue.isNotEmpty() && visited < maxNodes) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.className?.toString() == "android.webkit.WebView") hasWebView = true
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 300 }?.let(texts::add)
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 300 }?.let(texts::add)
+            for (i in 0 until node.childCount.coerceAtMost(40)) {
+                runCatching { node.getChild(i) }.getOrNull()?.let(queue::add)
+            }
+        }
+        return if (hasWebView) texts else null
+    }
+
     fun collectWindowTexts(root: AccessibilityNodeInfo?, maxNodes: Int = 260): List<String> {
         if (root == null) return emptyList()
         val texts = ArrayList<String>(48)
@@ -134,11 +161,11 @@ object TamperGuardDetector {
         packageName: String?,
         visibleTexts: List<String>,
         ownPackageName: String = "app.esc.hell",
-        strictActive: Boolean = false,
         protectionActive: Boolean = false,
         phrases: PhraseBook = PhraseBook.ENGLISH,
         pageTitle: String? = null,
-        @Suppress("UNUSED_PARAMETER") className: String? = null
+        @Suppress("UNUSED_PARAMETER") className: String? = null,
+        blockInstalls: Boolean = false
     ): TamperCheckResult {
         if (!isMonitoredPackage(packageName)) return TamperCheckResult(false, "unmonitored_package")
         val pkg = packageName!!
@@ -152,10 +179,16 @@ object TamperGuardDetector {
         // The Date & time page itself (its "Automatic date and time" switch), not the System list that links to it.
         // Android 14+ hides the "Automatic date and time" switch from non-tool services, so the page title counts too.
         val title = pageTitle?.let { PhraseBook.normalize(it) }
-        if ((strictActive || protectionActive) && !isInstaller &&
+        if (protectionActive && !isInstaller &&
             (lower.anyStartsWith(phrases.dateTime) || (title != null && title in phrases.dateTimeTitle))
         ) {
-            return TamperCheckResult(true, "date_time_blocked_during_strict")
+            return TamperCheckResult(true, "date_time_blocked")
+        }
+
+        // App stores are closed: so is installing a downloaded app. Updating an installed one
+        // (esc's own update from a file) uses a different prompt and stays open.
+        if (protectionActive && blockInstalls && isInstaller && lower.anyContains(phrases.installDialog)) {
+            return TamperCheckResult(true, "install_blocked")
         }
 
         val mentionsEsc = visibleTexts.any { t ->

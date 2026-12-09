@@ -15,7 +15,6 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -28,26 +27,14 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import app.esc.hell.data.PinCheck
-import app.esc.hell.model.BlockSource
-import app.esc.hell.model.PinLockout
-import app.esc.hell.model.StrictnessMode
 import app.esc.hell.model.ThemePreference
-import app.esc.hell.ui.overlay.BlockOverlayScreen
 import app.esc.hell.ui.overlay.NoticeOverlayScreen
 import app.esc.hell.ui.theme.EscTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 enum class OverlayAlertKind {
-    /** A blocked app is on screen: unlock UI (PIN / friction) or strict countdown. */
-    STANDARD_BLOCK,
-
-    /** Short-lived notice after esc collapsed split-screen / PiP. Auto-dismisses. */
-    SPLIT_SCREEN_INTERCEPTED,
-
-    /** Short-lived notice after esc backed out of a settings page that would disable it. */
-    TAMPER_INTERCEPTED,
+    /** Short-lived notice after esc backed out of a page or app that would weaken protection. */
+    NOTICE,
 
     /** esc closed blocked content. Stays until dismissed; offers the urge helper. */
     CONTENT_BLOCKED
@@ -56,12 +43,6 @@ enum class OverlayAlertKind {
 data class OverlayPayload(
     val packageName: String,
     val appLabel: String,
-    val appIcon: ImageBitmap? = null,
-    val strictness: StrictnessMode,
-    val source: BlockSource,
-    val sourceLabel: String,
-    val remainingMs: Long?,
-    val totalMs: Long? = null,
     val alertKind: OverlayAlertKind,
     val alertReason: String = "",
     val alertTitle: String = "",
@@ -70,20 +51,16 @@ data class OverlayPayload(
 )
 
 interface OverlayActionListener {
-    fun onVerifyPin(packageName: String, pin: String): PinCheck
-    fun onFrictionCompleted(packageName: String)
     fun onOpenUrgeHelp()
-    fun onGoHome(packageName: String, countAsWalkAway: Boolean)
     fun onDismissNotice()
 }
 
 /**
- * Hosts a full-screen TYPE_ACCESSIBILITY_OVERLAY above split panes, PiP and app activities.
+ * Hosts a full-screen TYPE_ACCESSIBILITY_OVERLAY notice above app activities.
  */
 class BlockOverlayManager(
     private val context: Context,
-    private val listener: OverlayActionListener,
-    private val pinLockout: StateFlow<PinLockout>
+    private val listener: OverlayActionListener
 ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner, OnBackPressedDispatcherOwner {
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -113,12 +90,7 @@ class BlockOverlayManager(
     override val onBackPressedDispatcher = OnBackPressedDispatcher { handleBack() }
 
     private fun handleBack() {
-        val p = payloadFlow.value ?: return
-        if (p.alertKind == OverlayAlertKind.STANDARD_BLOCK) {
-            listener.onGoHome(p.packageName, countAsWalkAway = true)
-        } else {
-            listener.onDismissNotice()
-        }
+        if (payloadFlow.value != null) listener.onDismissNotice()
     }
 
     private inner class OverlayRootView(ctx: Context) : FrameLayout(ctx) {
@@ -131,38 +103,15 @@ class BlockOverlayManager(
         }
     }
 
-    /**
-     * Shows [payload] or refreshes the one already on screen.
-     * Returns true when this is a *new* block for a package (used for stats).
-     */
-    fun showOrUpdate(payload: OverlayPayload): Boolean {
-        val existing = payloadFlow.value
-        if (isShowing && existing != null &&
-            existing.packageName == payload.packageName &&
-            existing.alertKind == payload.alertKind &&
-            existing.strictness == payload.strictness
-        ) {
-            // Keep nonce so typing / cooldown state survives refreshes.
-            payloadFlow.value = existing.copy(
-                remainingMs = payload.remainingMs,
-                totalMs = payload.totalMs,
-                sourceLabel = payload.sourceLabel,
-                source = payload.source,
-                themePreference = payload.themePreference
-            )
-            return false
-        }
-
+    /** Shows [payload], replacing any notice already on screen, and restarts its auto-dismiss timer. */
+    fun showOrUpdate(payload: OverlayPayload) {
         payloadFlow.value = payload
         handler.removeCallbacks(autoDismiss)
-        if (payload.alertKind != OverlayAlertKind.STANDARD_BLOCK) {
-            val duration = if (payload.alertKind == OverlayAlertKind.CONTENT_BLOCKED) CONTENT_NOTICE_DURATION_MS else NOTICE_DURATION_MS
-            handler.postDelayed(autoDismiss, duration)
-        }
+        val duration = if (payload.alertKind == OverlayAlertKind.CONTENT_BLOCKED) CONTENT_NOTICE_DURATION_MS else NOTICE_DURATION_MS
+        handler.postDelayed(autoDismiss, duration)
 
-        if (isShowing && rootContainer != null) return existing?.packageName != payload.packageName
+        if (isShowing && rootContainer != null) return
         attach()
-        return true
     }
 
     private fun attach() {
@@ -174,25 +123,14 @@ class BlockOverlayManager(
             setViewTreeViewModelStoreOwner(this@BlockOverlayManager)
             setContent {
                 val active by payloadFlow.collectAsState()
-                val lockout by pinLockout.collectAsState()
                 val current = active ?: return@setContent
                 CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides this@BlockOverlayManager) {
                     EscTheme(themePreference = current.themePreference) {
-                        if (current.alertKind == OverlayAlertKind.STANDARD_BLOCK) {
-                            BlockOverlayScreen(
-                                payload = current,
-                                lockout = lockout,
-                                onVerifyPin = { pin -> listener.onVerifyPin(current.packageName, pin) },
-                                onFrictionCompleted = { listener.onFrictionCompleted(current.packageName) },
-                                onGoHome = { listener.onGoHome(current.packageName, countAsWalkAway = true) }
-                            )
-                        } else {
-                            NoticeOverlayScreen(
-                                payload = current,
-                                onDismiss = { listener.onDismissNotice() },
-                                onRideItOut = { listener.onOpenUrgeHelp() }
-                            )
-                        }
+                        NoticeOverlayScreen(
+                            payload = current,
+                            onDismiss = { listener.onDismissNotice() },
+                            onRideItOut = { listener.onOpenUrgeHelp() }
+                        )
                     }
                 }
             }

@@ -5,13 +5,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -47,17 +44,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -303,58 +294,6 @@ fun <T> SegmentedControl(
     }
 }
 
-@Composable
-fun EscChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val c = EscTheme.colors
-    Box(
-        modifier = modifier
-            .height(38.dp)
-            .clip(CircleShape)
-            .background(if (selected) c.invertedBg else Color.Transparent)
-            .border(1.dp, if (selected) c.invertedBg else c.hairline, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = EscType.bodySmall,
-            color = if (selected) c.invertedText else c.ink,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-fun Tag(text: String, modifier: Modifier = Modifier, inverted: Boolean = false, alert: Boolean = false) {
-    val c = EscTheme.colors
-    val bg = when {
-        alert -> c.alertContainer
-        inverted -> c.invertedBg
-        else -> c.surfaceSunken
-    }
-    val fg = when {
-        alert -> c.alert
-        inverted -> c.invertedText
-        else -> c.ink
-    }
-    Text(
-        text = text.uppercase(),
-        style = EscType.label.copy(fontSize = EscType.label.fontSize * 0.92f),
-        color = fg,
-        modifier = modifier
-            .clip(CircleShape)
-            .background(bg)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        maxLines = 1
-    )
-}
-
 /** A settings-style row: title + subtitle on the left, [trailing] on the right. */
 @Composable
 fun ListRow(
@@ -400,46 +339,6 @@ fun Hairline(modifier: Modifier = Modifier) {
             .height(1.dp)
             .background(EscTheme.colors.hairline)
     )
-}
-
-@Composable
-fun AppIcon(
-    bitmap: ImageBitmap?,
-    label: String,
-    modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    grayscale: Boolean = false
-) {
-    val c = EscTheme.colors
-    val filter = remember(grayscale) {
-        if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
-    }
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.28f)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (grayscale) 0.75f else 1f),
-                colorFilter = filter
-            )
-        } else {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(c.surfaceSunken),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(label.take(1).uppercase(), style = EscType.title, color = c.ink)
-            }
-        }
-    }
 }
 
 @Composable
@@ -556,173 +455,6 @@ fun TickDial(
     }
 }
 
-/** Duration picker built on [TickDial]: 1 full turn = [maxMinutes]. Haptic tick per step. */
-@Composable
-fun DurationDial(
-    minutes: Int,
-    onMinutesChange: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    minMinutes: Int = 5,
-    maxMinutes: Int = 180,
-    step: Int = 5,
-    size: Dp = 260.dp,
-    caption: String
-) {
-    val c = EscTheme.colors
-    val haptics = LocalHapticFeedback.current
-    val currentMinutes by rememberUpdatedState(minutes)
-    var accumulated by remember { mutableFloatStateOf(minutes.toFloat()) }
-
-    fun emit(raw: Float) {
-        val snapped = ((raw / step).roundToInt() * step).coerceIn(minMinutes, maxMinutes)
-        if (snapped != currentMinutes) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onMinutesChange(snapped)
-        }
-    }
-
-    TickDial(
-        progress = minutes / maxMinutes.toFloat(),
-        modifier = modifier,
-        size = size,
-        showHandle = true,
-        onDrag = { d ->
-            if (kotlin.math.abs(accumulated - currentMinutes) > step) accumulated = currentMinutes.toFloat()
-            accumulated = (accumulated + d * maxMinutes).coerceIn(minMinutes.toFloat(), maxMinutes.toFloat())
-            emit(accumulated)
-        },
-        onTapAt = { t ->
-            accumulated = (t * maxMinutes).coerceAtLeast(minMinutes.toFloat())
-            emit(accumulated)
-        }
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = formatMinutesLong(minutes), style = EscType.numberLarge, color = c.ink)
-            Spacer(Modifier.height(4.dp))
-            Text(text = caption, style = EscType.label, color = c.inkMuted)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// PIN
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-fun PinDots(length: Int, modifier: Modifier = Modifier, slots: Int = 4, error: Boolean = false) {
-    val c = EscTheme.colors
-    Row(
-        modifier = modifier.height(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val count = maxOf(slots, length)
-        repeat(count) { i ->
-            val filled = i < length
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(if (filled) (if (error) c.alert else c.ink) else Color.Transparent)
-                    .border(1.4.dp, if (error) c.alert else c.ink.copy(alpha = if (filled) 1f else 0.45f), CircleShape)
-            )
-        }
-    }
-}
-
-/**
- * Numeric keypad. Calls [onSubmit] from the check key (4–8 digits).
- * [message] shows under the dots (errors / lockout).
- */
-@Composable
-fun PinPad(
-    pin: String,
-    onPinChange: (String) -> Unit,
-    onSubmit: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    message: String? = null,
-    isError: Boolean = false,
-    enabled: Boolean = true,
-    minLength: Int = 4,
-    maxLength: Int = 8,
-    keySize: Dp = 72.dp
-) {
-    val c = EscTheme.colors
-    val haptics = LocalHapticFeedback.current
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        PinDots(length = pin.length, error = isError)
-        Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
-            if (message != null) {
-                Text(
-                    text = message,
-                    style = EscType.bodySmall,
-                    color = if (isError) c.alert else c.inkMuted,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "OK")
-        keys.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                row.forEach { key ->
-                    val okReady = key == "OK" && pin.length >= minLength && enabled
-                    val keyEnabled = enabled && when (key) {
-                        "DEL" -> pin.isNotEmpty()
-                        "OK" -> okReady
-                        else -> pin.length < maxLength
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(vertical = 5.dp)
-                            .size(keySize)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    okReady -> c.invertedBg
-                                    key == "OK" || key == "DEL" -> Color.Transparent
-                                    else -> c.surfaceSunken
-                                }
-                            )
-                            .clickable(
-                                enabled = keyEnabled,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = true)
-                            ) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                when (key) {
-                                    "DEL" -> onPinChange(pin.dropLast(1))
-                                    "OK" -> onSubmit(pin)
-                                    else -> onPinChange(pin + key)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        when (key) {
-                            "DEL" -> Icon(
-                                EscIcons.Backspace, "Delete",
-                                tint = if (keyEnabled) c.ink else c.inkFaint,
-                                modifier = Modifier.size(24.dp)
-                            )
-
-                            "OK" -> Icon(
-                                EscIcons.Check, "Confirm",
-                                tint = if (okReady) c.invertedText else c.inkFaint,
-                                modifier = Modifier.size(26.dp)
-                            )
-
-                            else -> Text(
-                                text = key,
-                                style = EscType.headline,
-                                color = if (enabled) c.ink else c.inkFaint
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Charts
 // ---------------------------------------------------------------------------------------------
@@ -790,36 +522,4 @@ fun WeekBars(
             }
         }
     }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Formatting
-// ---------------------------------------------------------------------------------------------
-
-fun formatDurationTimer(remainingMs: Long): String {
-    val totalSecs = ((remainingMs + 999) / 1000L).coerceAtLeast(0L)
-    val hrs = totalSecs / 3600L
-    val mins = (totalSecs % 3600L) / 60L
-    val secs = totalSecs % 60L
-    return if (hrs > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", hrs, mins, secs) else String.format(java.util.Locale.US, "%02d:%02d", mins, secs)
-}
-
-fun formatMinutesLong(minutes: Int): String {
-    val h = minutes / 60
-    val m = minutes % 60
-    return when {
-        h == 0 -> "${m}m"
-        m == 0 -> "${h}h"
-        else -> "${h}h ${m}m"
-    }
-}
-
-fun formatMinuteOfDay(minuteOfDay: Int, is24h: Boolean = true): String {
-    val clamped = minuteOfDay.coerceIn(0, 1439)
-    val h = clamped / 60
-    val m = clamped % 60
-    if (is24h) return String.format(java.util.Locale.US, "%02d:%02d", h, m)
-    val suffix = if (h < 12) "AM" else "PM"
-    val h12 = if (h % 12 == 0) 12 else h % 12
-    return String.format(java.util.Locale.US, "%d:%02d %s", h12, m, suffix)
 }

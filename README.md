@@ -1,26 +1,41 @@
 # esc — escape from hell
 
-Minimalist, split-screen-proof Android productivity & habit-breaking app blocker inspired by e-ink/brutalist monochrome design.
+An Android app for quitting. esc keeps it off the phone, keeps the filter from being switched off on
+impulse, and helps you ride out urges. The off switch is a code held by a friend.
 
-## Core Features
+Focus features (app locks, focus sessions, schedules) used to live here. They are moving to a
+separate app, coming separately; the last combined version is tagged `combined-1.1.2`.
 
-- **Unbreakable Split-Screen & Multi-Window Defense**:
-  - Uses `AccessibilityService.windows` (`FLAG_RETRIEVE_INTERACTIVE_WINDOWS`) across Stock Android, Samsung One UI, Xiaomi HyperOS/MIUI, and ColorOS to inspect **every** visible window simultaneously (focused or unfocused).
-  - Detects `TYPE_SPLIT_SCREEN_DIVIDER`, multi-pane layouts, floating pop-up windows, flexible windows, and Picture-in-Picture (`< 85%` width or `< 82%` height).
-  - Never relies on an `Activity` for the lock screen; always renders a full-physical-screen, unresizable `WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY` (`FLAG_SECURE`, `FLAG_LAYOUT_IN_SCREEN`, `FLAG_LAYOUT_NO_LIMITS`) while immediately collapsing split-screen / floating windows back to Home (`GLOBAL_ACTION_HOME` + `CATEGORY_HOME`).
-  - `esc` itself declares `android:resizeableActivity="false"`.
-- **3 Strictness Protocols** (strictest active rule always wins: `STRICT > FRICTION > PIN`):
-  - **STRICT (Unbreakable)**: Zero way into blocked apps until the Focus Session or Schedule ends. Also locks down `esc`'s own cancel/disable/anti-tamper controls while active.
-  - **FRICTION**: Brutalist `"NEW CHOICE / For what?"` reflection prompt + 30-second radial cooldown + manual commitment phrase typing (clipboard paste rejected) -> grants **5 minutes** before automatic re-lock.
-  - **PIN**: Salted SHA-256 Master PIN with monochrome editorial keypad and configurable grace timeout.
-- **Blocking Modes**:
-  - **FOCUS**: Interactive 60-tick radial dial timer (`5m–180m`).
-  - **APPS**: Searchable per-app locks (`PIN` / `FRICTION` cycle per app).
-  - **SCHEDULES**: Recurring days-of-week & time-of-day blocks with full overnight support (e.g., `23:00–07:00`).
-  - **STATS**: 7-day vertical-line analytics chart, Escape Rate radial gauge, and split-screen interception counter.
-- **Anti-Tamper & Direct Boot**:
-  - Persists rules, PIN hash, and active timers in Device-Protected Storage (`directBootAware="true"`) so enforcement resumes immediately upon reboot before first unlock.
-  - Blocks Accessibility deactivation, Device Admin removal, Force Stop, and Uninstall screens targeting `esc` while Anti-Tamper or any `STRICT` lock is active.
+## Features
+
+- **Protection**
+  - Closes blocked sites and searches as you type: Chrome's address bar, search boxes inside pages,
+    and search boxes in other apps (YouTube, X, the Google app...), with your own blocked words on top.
+    Catches disguised spellings (look-alike digits, stretched or split-up words), Arabic spelling
+    variants, and ambiguous words only in context. Built-in browsers inside other apps are checked
+    against the blocked sites.
+  - Family DNS filter (CleanBrowsing or Cloudflare Family) for every app and browser.
+  - Chrome is the only browser: other browsers, hidden spaces and app clones are closed on sight.
+    Chrome's Incognito and custom secure-DNS pages are blocked.
+  - Extra locks, optional: close every browser (Chrome and the Google app too), close app stores
+    (Google Play, other stores and the "install this app?" prompt), and close social media (X,
+    Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and similar apps, plus their sites in
+    Chrome; WhatsApp, Messenger and Discord stay open). Each can be switched on any time; while protection is on it stays on.
+  - Anti-tamper while protection is on: esc's accessibility page, App info, the uninstall dialog,
+    device-admin deactivation, Date & time, developer options, Private DNS, VPN, factory reset,
+    users and private-space setup are backed out of, and the power-menu safe-mode prompt is dismissed.
+  - Optional device owner (`adb shell dpm set-device-owner app.esc.hell/.core.receiver.EscDeviceAdminReceiver`)
+    turns off safe mode, factory reset, USB debugging and sideloading, and enforces the DNS filter.
+- **The off switch**: a 20-character friend code (only its hash is kept), or a 7-day wait. A finished
+  wait opens the off switch for 48 hours, then the wait starts over.
+- **Streak**: days clean, best streak and slips; moving the clock doesn't change it.
+- **Urge help**: an "I'm having an urge" screen with your why-note, reachable from Home and from
+  every "page closed" notice, without unlocking esc.
+- **Progress**: 7-day pages closed, urges ridden out and bypass attempts stopped.
+- **Privacy**: opening esc asks for the phone's own unlock (fingerprint, face or screen lock).
+  On by default; switch it off in Settings.
+- Direct Boot aware: state lives in device-protected storage, so protection resumes after a reboot
+  before the first unlock.
 
 ## Build & Install
 

@@ -66,10 +66,11 @@ import app.esc.hell.data.PinCheck
 import app.esc.hell.model.DnsFilter
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.ProtectionState
-import app.esc.hell.ui.onboarding.lockoutMessage
-import app.esc.hell.ui.onboarding.rememberLockoutRemaining
+import app.esc.hell.ui.theme.lockoutMessage
+import app.esc.hell.ui.theme.rememberLockoutRemaining
 import app.esc.hell.ui.theme.Banner
 import app.esc.hell.ui.theme.EscCard
+import app.esc.hell.ui.theme.EscSwitch
 import app.esc.hell.ui.theme.EscIcons
 import app.esc.hell.ui.theme.EscTheme
 import app.esc.hell.ui.theme.EscType
@@ -85,16 +86,25 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun ProtectTabScreen(
+fun HomeScreen(
     repository: EscRepository,
     state: EscUiState,
     isAccessibilityEnabled: Boolean,
     resumeTick: Int,
     onOpenGuard: () -> Unit,
+    startSetup: Boolean,
+    onSetupStarted: () -> Unit,
     onOpenUrge: () -> Unit
 ) {
     var setupOpen by rememberSaveable { mutableStateOf(false) }
     val p = state.protection
+    // Straight after onboarding, protection setup opens by itself.
+    LaunchedEffect(startSetup) {
+        if (startSetup) {
+            if (!p.active) setupOpen = true
+            onSetupStarted()
+        }
+    }
 
     if (setupOpen && !p.active) {
         BackHandler { setupOpen = false }
@@ -109,7 +119,7 @@ fun ProtectTabScreen(
         return
     }
 
-    ProtectHome(
+    HomeContent(
         repository = repository,
         state = state,
         isAccessibilityEnabled = isAccessibilityEnabled,
@@ -126,7 +136,7 @@ fun ProtectTabScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProtectHome(
+private fun HomeContent(
     repository: EscRepository,
     state: EscUiState,
     isAccessibilityEnabled: Boolean,
@@ -146,6 +156,8 @@ private fun ProtectHome(
         }
     }
     LaunchedEffect(resumeTick) { now = System.currentTimeMillis() }
+    // A finished 7-day wait only opens the off switch for a while; then it closes again.
+    LaunchedEffect(now, p.exitRequestedAtMs) { repository.expireStaleExit(now) }
 
     val isOwner = remember(resumeTick) { LockdownController.isDeviceOwner(context) }
     val extraProfiles = remember(resumeTick) {
@@ -154,6 +166,11 @@ private fun ProtectHome(
         }.getOrDefault(0)
     }
     val dnsActive = remember(resumeTick) { LockdownController.isFamilyDnsActive(context) }
+    // Name the filter actually in use, which may differ from the one picked in setup.
+    val dnsInUse = remember(resumeTick) {
+        val host = LockdownController.currentPrivateDnsHost(context)?.trim()?.trimEnd('.')
+        DnsFilter.entries.firstOrNull { it.hostname.equals(host, ignoreCase = true) } ?: p.dnsFilter
+    }
     val adminOn = remember(resumeTick) { context.isDeviceAdminActive() }
 
     var showWhy by remember { mutableStateOf(false) }
@@ -161,6 +178,10 @@ private fun ProtectHome(
     var showOwner by remember { mutableStateOf(false) }
     var showWords by remember { mutableStateOf(false) }
     var confirmSlip by remember { mutableStateOf(false) }
+    var confirmBlockAll by remember { mutableStateOf(false) }
+    var confirmStores by remember { mutableStateOf(false) }
+    var confirmSocial by remember { mutableStateOf(false) }
+    var confirmTurnOff by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -202,8 +223,12 @@ private fun ProtectHome(
             Spacer(Modifier.height(8.dp))
             EscCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
                 StatusRow(
-                    title = "Blocked sites & searches in Chrome",
-                    detail = if (isAccessibilityEnabled) "Blocked as you type" else "Guard is off. Turn accessibility back on",
+                    title = if (p.blockAllBrowsers) "Every browser, Chrome too" else "Blocked sites & searches",
+                    detail = when {
+                        !isAccessibilityEnabled -> "Guard is off. Turn accessibility back on"
+                        p.blockAllBrowsers -> "Closed on sight"
+                        else -> "Blocked as you type"
+                    },
                     ok = isAccessibilityEnabled,
                     onClick = if (isAccessibilityEnabled) null else onOpenGuard
                 )
@@ -211,18 +236,20 @@ private fun ProtectHome(
                 StatusRow(
                     title = "Family DNS filter",
                     detail = when {
-                        dnsActive -> "${p.dnsFilter.title} · every app and browser"
+                        dnsActive -> "${dnsInUse.title} · every app and browser"
                         isOwner -> "Being applied…"
                         else -> "Not active on this network"
                     },
                     ok = dnsActive
                 )
-                Hairline()
-                StatusRow(
-                    title = "Other browsers",
-                    detail = if (isOwner) "Hidden. Chrome only, Incognito off" else "Closed on sight. Chrome only",
-                    ok = true
-                )
+                if (!p.blockAllBrowsers) {
+                    Hairline()
+                    StatusRow(
+                        title = "Other browsers",
+                        detail = if (isOwner) "Hidden. Chrome only, Incognito off" else "Closed on sight. Chrome only",
+                        ok = true
+                    )
+                }
                 if (extraProfiles > 0) {
                     Hairline()
                     StatusRow(
@@ -284,6 +311,17 @@ private fun ProtectHome(
             }
 
             Spacer(Modifier.height(24.dp))
+            SectionLabel("Extra locks")
+            Spacer(Modifier.height(8.dp))
+            ExtraLocksCard(
+                p = p,
+                locked = true,
+                onBrowsers = { if (it) confirmBlockAll = true },
+                onStores = { if (it) confirmStores = true },
+                onSocial = { if (it) confirmSocial = true }
+            )
+
+            Spacer(Modifier.height(24.dp))
             SectionLabel("Turning it off")
             Spacer(Modifier.height(8.dp))
             EscCard {
@@ -296,14 +334,14 @@ private fun ProtectHome(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (ready) "You can turn protection off now, or cancel and keep going."
+                        if (ready) "You can turn protection off for the next ${formatLongDuration(p.exitWindowRemainingMs(now))}. After that the wait starts over. Or cancel and keep going."
                         else "Protection stays fully on until then. Cancel any time. Most urges are gone long before.",
                         style = EscType.body,
                         color = c.inkMuted
                     )
                     Spacer(Modifier.height(14.dp))
                     if (ready) {
-                        SecondaryButton("Turn protection off", onClick = { repository.deactivateProtection(codeVerified = false) }, modifier = Modifier.fillMaxWidth())
+                        SecondaryButton("Turn protection off", onClick = { confirmTurnOff = true }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(10.dp))
                     }
                     PrimaryButton("Cancel and stay protected", onClick = { repository.cancelFallbackExit() }, modifier = Modifier.fillMaxWidth())
@@ -341,6 +379,93 @@ private fun ProtectHome(
     if (showExit) ExitSheet(repository = repository, exitPending = p.exitPending, onDismiss = { showExit = false })
     if (showOwner) DeviceOwnerSheet(repository = repository, protectionActive = p.active, resumeTick = resumeTick, onDismiss = { showOwner = false })
     if (showWords) WordsSheet(repository = repository, protection = p, onDismiss = { showWords = false })
+    if (confirmBlockAll) {
+        AlertDialog(
+            onDismissRequest = { confirmBlockAll = false },
+            containerColor = c.surface,
+            title = { Text("Close every browser?", style = EscType.title, color = c.ink) },
+            text = {
+                Text(
+                    "Chrome and the Google app get closed on sight too, and so do links other apps open in Chrome (some sign-in pages, for example). " +
+                        "Apps keep working. While protection is on this stays on: only your friend's code or the 7-day wait turns it off.",
+                    style = EscType.body,
+                    color = c.inkMuted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { repository.setBlockAllBrowsers(true); confirmBlockAll = false }) { Text("Close them all", color = c.ink) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBlockAll = false }) { Text("Cancel", color = c.inkMuted) }
+            }
+        )
+    }
+    if (confirmStores) {
+        AlertDialog(
+            onDismissRequest = { confirmStores = false },
+            containerColor = c.surface,
+            title = { Text("Close app stores?", style = EscType.title, color = c.ink) },
+            text = {
+                Text(
+                    "Google Play and other stores get closed on sight, and so does installing a downloaded app. " +
+                        "Your apps keep working and keep updating in the background, but purchases inside apps may not open. " +
+                        "esc itself can still be updated from Settings. While protection is on this stays on.",
+                    style = EscType.body,
+                    color = c.inkMuted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { repository.setBlockAppStores(true); confirmStores = false }) { Text("Close them", color = c.ink) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmStores = false }) { Text("Cancel", color = c.inkMuted) }
+            }
+        )
+    }
+    if (confirmSocial) {
+        AlertDialog(
+            onDismissRequest = { confirmSocial = false },
+            containerColor = c.surface,
+            title = { Text("Close social media?", style = EscType.title, color = c.ink) },
+            text = {
+                Text(
+                    "X, Instagram, Threads, TikTok, Snapchat, Facebook, Reddit, Tumblr, Pinterest, Twitch, Telegram and similar apps get closed on sight, " +
+                        "and their sites are blocked in Chrome. Telegram goes too, chats included. WhatsApp, Messenger and Discord stay open. " +
+                        "While protection is on this stays on.",
+                    style = EscType.body,
+                    color = c.inkMuted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { repository.setBlockSocialMedia(true); confirmSocial = false }) { Text("Close them", color = c.ink) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSocial = false }) { Text("Cancel", color = c.inkMuted) }
+            }
+        )
+    }
+    if (confirmTurnOff) {
+        AlertDialog(
+            onDismissRequest = { confirmTurnOff = false },
+            containerColor = c.surface,
+            title = { Text("Turn protection off?", style = EscType.title, color = c.ink) },
+            text = {
+                Text(
+                    "If this is an urge talking, cancel. It will pass. Turning protection back on later needs a new friend code.",
+                    style = EscType.body,
+                    color = c.inkMuted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { repository.deactivateProtection(codeVerified = false); confirmTurnOff = false }) {
+                    Text("Turn off", color = c.alert)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmTurnOff = false }) { Text("Keep it on", color = c.ink) }
+            }
+        )
+    }
     if (confirmSlip) {
         AlertDialog(
             onDismissRequest = { confirmSlip = false },
@@ -359,6 +484,85 @@ private fun ProtectHome(
             dismissButton = {
                 TextButton(onClick = { confirmSlip = false }) { Text("Cancel", color = c.inkMuted) }
             }
+        )
+    }
+}
+
+/**
+ * A one-way extra: can be switched on any time, but once on during protection it's [locked] like
+ * everything else (friend's code or the 7-day wait).
+ */
+@Composable
+private fun LockableSwitchRow(
+    title: String,
+    offText: String,
+    onText: String,
+    on: Boolean,
+    locked: Boolean,
+    onTurnOn: () -> Unit,
+    onTurnOff: () -> Unit
+) {
+    val c = EscTheme.colors
+    Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = EscType.titleSmall, color = c.ink)
+            Text(
+                when {
+                    on && locked -> "$onText. Locked while protection is on"
+                    on -> onText
+                    else -> offText
+                },
+                style = EscType.bodySmall,
+                color = c.inkMuted
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        EscSwitch(
+            checked = on,
+            enabled = !(on && locked),
+            onCheckedChange = { if (it) onTurnOn() else onTurnOff() }
+        )
+    }
+}
+
+/** "Close every browser" and "Close app stores", shown on Home and at the end of setup. */
+@Composable
+private fun ExtraLocksCard(
+    p: ProtectionState,
+    locked: Boolean,
+    onBrowsers: (Boolean) -> Unit,
+    onStores: (Boolean) -> Unit,
+    onSocial: (Boolean) -> Unit
+) {
+    EscCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
+        LockableSwitchRow(
+            title = "Close every browser",
+            offText = "Close Chrome and the Google app too, so no browser opens at all",
+            onText = "On. Chrome and the Google app too",
+            on = p.blockAllBrowsers,
+            locked = locked,
+            onTurnOn = { onBrowsers(true) },
+            onTurnOff = { onBrowsers(false) }
+        )
+        Hairline()
+        LockableSwitchRow(
+            title = "Close app stores",
+            offText = "Google Play and other stores, and installing downloaded apps",
+            onText = "On. Google Play, other stores and app installs",
+            on = p.blockAppStores,
+            locked = locked,
+            onTurnOn = { onStores(true) },
+            onTurnOff = { onStores(false) }
+        )
+        Hairline()
+        LockableSwitchRow(
+            title = "Close social media",
+            offText = "X, Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and more, apps and sites",
+            onText = "On. Apps and their sites",
+            on = p.blockSocialMedia,
+            locked = locked,
+            onTurnOn = { onSocial(true) },
+            onTurnOff = { onSocial(false) }
         )
     }
 }
@@ -457,7 +661,9 @@ private fun ProtectionSetupFlow(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var step by rememberSaveable { mutableStateOf(SetupStep.INTRO) }
-    val code = rememberSaveable { SecurityUtils.generateFriendCode() }
+    // Kept by the repository, not this screen: leaving setup (tabs, unlock gate, sending the code)
+    // must never swap the code the friend already has for a new one.
+    val code = remember { repository.pendingFriendCode() }
     var codeHandedOver by rememberSaveable { mutableStateOf(false) }
 
     val isOwner = remember(resumeTick) { LockdownController.isDeviceOwner(context) }
@@ -508,7 +714,7 @@ private fun ProtectionSetupFlow(
                 )
                 Spacer(Modifier.height(20.dp))
                 listOf(
-                    "Blocked sites and searches are closed in Chrome as you type",
+                    "Blocked sites and searches are closed as you type, in Chrome and in other apps' search boxes",
                     "A family DNS filter blocks them in every other app too",
                     "Other browsers are closed. Chrome is the only one",
                     "Uninstall, App info, Developer options, VPN, Private DNS, factory reset and safe-mode prompts are locked",
@@ -750,11 +956,26 @@ private fun ProtectionSetupFlow(
                     )
                     Spacer(Modifier.height(20.dp))
                 }
+                SectionLabel("Extra locks (optional)")
+                Spacer(Modifier.height(8.dp))
+                ExtraLocksCard(
+                    p = state.protection,
+                    locked = false,
+                    onBrowsers = { repository.setBlockAllBrowsers(it) },
+                    onStores = { repository.setBlockAppStores(it) },
+                    onSocial = { repository.setBlockSocialMedia(it) }
+                )
+                Spacer(Modifier.height(20.dp))
+                if (!isAccessibilityEnabled) {
+                    Banner("The accessibility guard is off. Turn it back on first.", isAlert = true)
+                    Spacer(Modifier.height(12.dp))
+                }
                 PrimaryButton(
                     "Turn on protection",
                     onClick = {
                         if (repository.activateProtection(code)) onClose()
                     },
+                    enabled = isAccessibilityEnabled,
                     modifier = Modifier.fillMaxWidth(),
                     icon = EscIcons.Shield
                 )
@@ -794,9 +1015,10 @@ private fun Bullet(text: String) {
 @Composable
 private fun WhySheet(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val c = EscTheme.colors
-    var text by remember { mutableStateOf(initial) }
+    var text by rememberSaveable { mutableStateOf(initial) }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        // Swiping the sheet away keeps what was written, like Save.
+        onDismissRequest = { if (text.trim() != initial.trim()) onSave(text.trim()) else onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.background
     ) {
@@ -834,7 +1056,7 @@ private fun ExitSheet(repository: EscRepository, exitPending: Boolean, onDismiss
     var input by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var verified by remember { mutableStateOf(false) }
-    var newCode by remember { mutableStateOf<String?>(null) }
+    var newCode by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmWait by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -874,6 +1096,8 @@ private fun ExitSheet(repository: EscRepository, exitPending: Boolean, onDismiss
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, "My new esc unlock code. Same deal as before, please keep it safe:\n\n$newCode")
                             }
+                            // Saved the moment it goes out, so the friend never holds a code esc doesn't know.
+                            repository.replaceFriendCode(newCode!!)
                             repository.beginSystemSettingsVisit(180_000L)
                             context.startActivity(Intent.createChooser(send, "Send the code").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         },
@@ -931,7 +1155,7 @@ private fun ExitSheet(repository: EscRepository, exitPending: Boolean, onDismiss
                             when (val r = repository.checkFriendCode(input)) {
                                 PinCheck.Ok -> verified = true
                                 is PinCheck.Wrong -> message = "That's not it. ${r.attemptsBeforeLockout} tries before a timeout."
-                                is PinCheck.LockedOut -> message = lockoutMessage(r.remainingMs)
+                                is PinCheck.LockedOut -> message = null // the live countdown above shows it
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -1181,5 +1405,5 @@ fun formatLongDuration(ms: Long): String {
     }
 }
 
-private fun formatDate(ms: Long): String =
+internal fun formatDate(ms: Long): String =
     DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))

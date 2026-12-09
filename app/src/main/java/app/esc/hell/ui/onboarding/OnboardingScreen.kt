@@ -27,9 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.esc.hell.core.platform.isIgnoringBatteryOptimizations
@@ -46,17 +43,13 @@ import app.esc.hell.core.platform.openAccessibilitySettings
 import app.esc.hell.core.platform.openAppInfo
 import app.esc.hell.core.platform.openBatteryOptimizationSettings
 import app.esc.hell.data.EscRepository
-import app.esc.hell.data.PinCheck
-import app.esc.hell.model.PinLockout
 import app.esc.hell.ui.theme.EscCard
 import app.esc.hell.ui.theme.EscIcons
 import app.esc.hell.ui.theme.EscTheme
 import app.esc.hell.ui.theme.EscType
-import app.esc.hell.ui.theme.PinPad
 import app.esc.hell.ui.theme.PrimaryButton
 import app.esc.hell.ui.theme.SecondaryButton
 import app.esc.hell.ui.theme.SectionLabel
-import kotlinx.coroutines.delay
 
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, size: Int = 44) {
@@ -71,12 +64,11 @@ fun Wordmark(modifier: Modifier = Modifier, size: Int = 44) {
 // Onboarding
 // -------------------------------------------------------------------------------------------------
 
-private enum class Step { WELCOME, PIN, GUARD, HARDEN }
+private enum class Step { WELCOME, GUARD, HARDEN }
 
 @Composable
 fun OnboardingScreen(
     repository: EscRepository,
-    isPinConfigured: Boolean,
     isAccessibilityEnabled: Boolean,
     resumeTick: Int,
     onFinished: () -> Unit
@@ -125,13 +117,7 @@ fun OnboardingScreen(
             label = "onboarding"
         ) { s ->
             when (s) {
-                Step.WELCOME -> WelcomeStep { step = if (isPinConfigured) Step.GUARD else Step.PIN }
-                Step.PIN -> CreatePinStep(
-                    onPinSet = { pin ->
-                        repository.setMasterPin(pin)
-                        step = Step.GUARD
-                    }
-                )
+                Step.WELCOME -> WelcomeStep { step = Step.GUARD }
 
                 Step.GUARD -> GuardStep(
                     enabled = isAccessibilityEnabled,
@@ -202,10 +188,16 @@ private fun WelcomeStep(onNext: () -> Unit) {
         ) {
             Wordmark(size = 72)
             Spacer(Modifier.height(36.dp))
+            Text(
+                "Quit for real. esc keeps it off this phone, everywhere, and only a friend's code can turn that off.",
+                style = EscType.title,
+                color = c.ink
+            )
+            Spacer(Modifier.height(20.dp))
             listOf(
-                "Quit for real: sites and searches blocked across the phone, with the off switch held by a friend.",
-                "A streak, and help to ride out an urge when it hits.",
-                "Lock trigger apps with a PIN or a 30-second pause, plus focus sessions and schedules."
+                "Blocked sites and searches closed as you type, other browsers kept shut, and a family DNS filter for the rest.",
+                "A streak that counts clean days, and help to ride out an urge when it hits.",
+                "No easy off switch: a friend holds the code, or you wait seven days."
             ).forEach { line ->
                 Row(Modifier.padding(vertical = 8.dp)) {
                     Box(
@@ -231,49 +223,6 @@ private fun WelcomeStep(onNext: () -> Unit) {
 }
 
 @Composable
-private fun CreatePinStep(onPinSet: (String) -> Unit) {
-    var first by rememberSaveable { mutableStateOf<String?>(null) }
-    var pin by rememberSaveable { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val confirming = first != null
-
-    StepScaffold(
-        label = "Step 1 · Master PIN",
-        title = if (confirming) "Confirm your PIN" else "Create a master PIN",
-        body = if (confirming) {
-            "Enter the same PIN again."
-        } else {
-            "4 to 8 digits. It opens esc and unlocks PIN-locked apps. There is no recovery, so pick one you'll remember."
-        },
-        bottom = {
-            if (confirming) {
-                SecondaryButton("Start over", onClick = { first = null; pin = ""; error = null }, modifier = Modifier.fillMaxWidth())
-            }
-        }
-    ) {
-        PinPad(
-            pin = pin,
-            onPinChange = { pin = it; error = null },
-            onSubmit = { entered ->
-                if (!confirming) {
-                    first = entered
-                    pin = ""
-                } else if (entered == first) {
-                    onPinSet(entered)
-                } else {
-                    error = "PINs don't match. Try again."
-                    first = null
-                    pin = ""
-                }
-            },
-            message = error,
-            isError = error != null,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
 private fun GuardStep(
     enabled: Boolean,
     onOpenSettings: (() -> Unit) -> Unit,
@@ -282,9 +231,9 @@ private fun GuardStep(
     val context = LocalContext.current
     val c = EscTheme.colors
     StepScaffold(
-        label = "Step 2 · Guard",
+        label = "Step 1 · Guard",
         title = if (enabled) "Guard is on" else "Turn on the guard",
-        body = "esc uses Android's accessibility service to see which app is on screen and cover blocked ones. It reads nothing else and has no internet permission.",
+        body = "esc uses Android's accessibility service to read Chrome's address bar, close other browsers, and keep Settings from switching it off while protection is on. It reads nothing else and has no internet permission.",
         bottom = {
             if (enabled) {
                 PrimaryButton("Continue", onClick = onNext, modifier = Modifier.fillMaxWidth(), icon = EscIcons.Check)
@@ -339,10 +288,10 @@ private fun HardenStep(
     val c = EscTheme.colors
     val batteryOk = remember(resumeTick) { context.isIgnoringBatteryOptimizations() }
     StepScaffold(
-        label = "Step 3 · Reliability",
+        label = "Step 2 · Reliability",
         title = "Keep esc running",
         body = "Optional, but recommended: let esc ignore battery optimization so the system never pauses the guard.",
-        bottom = { PrimaryButton("Enter esc", onClick = onDone, modifier = Modifier.fillMaxWidth()) }
+        bottom = { PrimaryButton("Set up protection", onClick = onDone, modifier = Modifier.fillMaxWidth()) }
     ) {
         EscCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -367,116 +316,9 @@ private fun HardenStep(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            "Anti-tamper and uninstall protection live in Settings. Arm them once you trust your setup.",
+            "Next, on Home, you'll turn protection on and hand your friend the code that turns it off.",
             style = EscType.bodySmall,
             color = c.inkMuted
         )
-    }
-}
-
-// -------------------------------------------------------------------------------------------------
-// PIN entry with lockout (shared)
-// -------------------------------------------------------------------------------------------------
-
-/** Ticking "now" while a lockout is active. */
-@Composable
-fun rememberLockoutRemaining(lockout: PinLockout): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(lockout.lockedUntilEpochMs) {
-        while (lockout.remainingMs(System.currentTimeMillis()) > 0) {
-            now = System.currentTimeMillis()
-            delay(250)
-        }
-        now = System.currentTimeMillis()
-    }
-    return lockout.remainingMs(now)
-}
-
-fun lockoutMessage(remainingMs: Long): String {
-    val secs = (remainingMs + 999) / 1000
-    return if (secs >= 60) "Too many tries. Wait ${secs / 60}m ${secs % 60}s." else "Too many tries. Wait ${secs}s."
-}
-
-@Composable
-fun VerifyPinPad(
-    lockout: PinLockout,
-    verify: (String) -> PinCheck,
-    onSuccess: () -> Unit,
-    modifier: Modifier = Modifier,
-    idleMessage: String? = null
-) {
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val lockRemaining = rememberLockoutRemaining(lockout)
-    val locked = lockRemaining > 0
-
-    PinPad(
-        pin = pin,
-        onPinChange = { pin = it; error = null },
-        onSubmit = { attempt ->
-            when (val r = verify(attempt)) {
-                PinCheck.Ok -> {
-                    pin = ""
-                    onSuccess()
-                }
-
-                is PinCheck.Wrong -> {
-                    pin = ""
-                    error = if (r.attemptsBeforeLockout <= 2) {
-                        "Wrong PIN. ${r.attemptsBeforeLockout} ${if (r.attemptsBeforeLockout == 1) "try" else "tries"} before a timeout."
-                    } else {
-                        "Wrong PIN."
-                    }
-                }
-
-                is PinCheck.LockedOut -> {
-                    pin = ""
-                    error = null
-                }
-            }
-        },
-        message = when {
-            locked -> lockoutMessage(lockRemaining)
-            error != null -> error
-            else -> idleMessage
-        },
-        isError = locked || error != null,
-        enabled = !locked,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun PinGateScreen(
-    repository: EscRepository,
-    lockout: PinLockout,
-    onUnlocked: () -> Unit
-) {
-    val c = EscTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.weight(0.6f))
-        Text("esc", style = EscType.display, color = c.ink)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Enter your PIN",
-            style = EscType.body,
-            color = c.inkMuted,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(32.dp))
-        VerifyPinPad(
-            lockout = lockout,
-            verify = { repository.checkMasterPin(it) },
-            onSuccess = onUnlocked
-        )
-        Spacer(Modifier.weight(1f))
     }
 }

@@ -10,33 +10,26 @@ import org.junit.Test
 class SecurityUtilsTest {
 
     @Test
-    fun pinHashingUsesUniqueSaltAndVerifiesCorrectly() {
-        val hash1 = SecurityUtils.hashPin("4829")
-        val hash2 = SecurityUtils.hashPin("4829")
+    fun secretHashingUsesUniqueSaltAndVerifiesCorrectly() {
+        val code = SecurityUtils.normalizeFriendCode(SecurityUtils.generateFriendCode())
+        val hash1 = SecurityUtils.hashSecret(code)
+        val hash2 = SecurityUtils.hashSecret(code)
 
         assertNotEquals(hash1, hash2)
-        assertTrue(SecurityUtils.verifyPin("4829", hash1))
-        assertTrue(SecurityUtils.verifyPin("4829", hash2))
-        assertFalse(SecurityUtils.verifyPin("4820", hash1))
-        assertFalse(SecurityUtils.verifyPin("482", hash1))
+        assertTrue(SecurityUtils.verifySecret(code, hash1))
+        assertTrue(SecurityUtils.verifySecret(code, hash2))
+        assertFalse(SecurityUtils.verifySecret(code.dropLast(1), hash1))
+        assertFalse(SecurityUtils.verifySecret("", hash1))
+        assertFalse(SecurityUtils.verifySecret(code, null))
     }
 
     @Test
-    fun sanitizePinStripsNonDigitsAndCapsLength() {
-        assertEquals("12345678", SecurityUtils.sanitizePin("12a34-567890"))
-    }
-
-    @Test
-    fun legacySha256HashesStillVerify() {
-        val salt = ByteArray(16) { it.toByte() }
-        val md = java.security.MessageDigest.getInstance("SHA-256")
-        md.update(salt)
-        val digest = md.digest("1234".toByteArray())
-        val enc = java.util.Base64.getEncoder()
-        val legacy = enc.encodeToString(salt) + ":" + enc.encodeToString(digest)
-        assertTrue(SecurityUtils.verifyPin("1234", legacy))
-        assertFalse(SecurityUtils.verifyPin("1235", legacy))
-        assertTrue(SecurityUtils.needsRehash(legacy))
-        assertFalse(SecurityUtils.needsRehash(SecurityUtils.hashPin("1234")))
+    fun friendCodeHasExpectedShapeAndNormalizes() {
+        val code = SecurityUtils.generateFriendCode()
+        val raw = SecurityUtils.normalizeFriendCode(code)
+        assertEquals(SecurityUtils.FRIEND_CODE_LENGTH, raw.length)
+        assertTrue(raw.all { it in SecurityUtils.FRIEND_CODE_ALPHABET })
+        assertEquals(raw, SecurityUtils.normalizeFriendCode(code.lowercase().replace("-", " ")))
+        assertEquals(code, SecurityUtils.formatFriendCode(raw))
     }
 }

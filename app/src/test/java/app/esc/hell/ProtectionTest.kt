@@ -4,6 +4,7 @@ import app.esc.hell.core.crypto.SecurityUtils
 import app.esc.hell.core.policy.LockdownController
 import app.esc.hell.domain.ContentFilter
 import app.esc.hell.domain.PhraseBook
+import app.esc.hell.domain.SocialMedia
 import app.esc.hell.domain.TamperGuardDetector
 import app.esc.hell.model.DnsFilter
 import app.esc.hell.model.ProtectionState
@@ -51,6 +52,117 @@ class ProtectionTest {
         assertNull(ContentFilter.check(d("2LnZhNin2Kwg2KfYr9mF2KfZhiDYp9io2KfYrdmK2Kk=")))
         assertNotNull(ContentFilter.check(d("cG9ybmh1YiBoZWxw")))
         assertNotNull(ContentFilter.check(d("cG9ybmh1Yi5jb20vaGVscA==")))
+    }
+
+    @Test
+    fun catchesDisguisedSpellings() {
+        listOf(
+            d("cDBybg=="), d("cHIwbg=="), d("cCBvIHIgbg=="), d("eCBuIHggeA=="), d("eCB2aWRlb3M="), d("cG9ybiBodWI="), d("cnVsZSAzNA=="), d("cjM0"), d("eHh4eA=="), d("cG9vb3Ju"),
+            d("Ym9vb2Jz"), d("aGVudGFpaQ=="), d("ZnJlZXBvcm4="), d("c2V4dmlkZW9z"), d("cG9ybm9ncmFmaWE="), d("0L/QvtGA0L3Qvg=="), d("cDBybmh1Yi5jb20="), d("cmVkZGl0LmNvbS9yL2dvbmV3aWxk")
+        ).forEach { assertNotNull(it, ContentFilter.check(it)) }
+    }
+
+    @Test
+    fun ambiguousWordsOnlyCountInPairs() {
+        assertNotNull(ContentFilter.check(d("ZnJlZSBudWRlIHBpY3M=")))
+        assertNotNull(ContentFilter.check(d("c2V4eSBnaXJscw==")))
+        assertNotNull(ContentFilter.check(d("bmFrZWQgd29tZW4=")))
+        assertNull(ContentFilter.check(d("bnVkZSBsaXBzdGljaw==")))
+        assertNull(ContentFilter.check(d("bmFrZWQgZXllIGFzdHJvbm9teQ==")))
+        assertNull(ContentFilter.check(d("c2V4IGVkdWNhdGlvbg==")))
+        assertNull(ContentFilter.check(d("Ym9icyBidXJnZXJz")))
+        assertNull(ContentFilter.check("java tutorial"))
+        assertNull(ContentFilter.check(d("cG9yIG5vIHRlbmVyIHRpZW1wbw==")))
+        assertNull(ContentFilter.check(d("ZnVuIHNmdyBtZW1lcw==")))
+        assertNull(ContentFilter.check("maps.google.com/@30.04,31.23"))
+    }
+
+    @Test
+    fun arabicSpellingsAndPrefixes() {
+        listOf(d("2KfZhNiz2YPYsw=="), d("2YjYs9mD2LM="), d("2LPZkNmD2LM="), d("2KjYstin2LI="), d("2YHZitiv2YrZiCDYrNmG2LPZig=="), d("2LXZiNixINis2YbYs9mK2Kk="), d("2LXZiNixINiz2KfYrtmG2Kk=")).forEach {
+            assertNotNull(it, ContentFilter.check(it))
+        }
+        listOf(d("2KfZhNis2YbYs9mK2Kkg2KfZhNmF2LXYsdmK2Kk="), d("2LXZiNixINin2YTYrNmG2LPZitip"), d("2KzZhtizINin2YTZhdmI2YTZiNiv"), d("2KfZg9mE2KfYqiDYs9in2K7Zhtip"), d("2LfZgtizINiz2KfYrtmG"), "رقص شرقي").forEach {
+            assertNull(it, ContentFilter.check(it))
+        }
+    }
+
+    @Test
+    fun moreRecoverySearchesAllowed() {
+        assertNull(ContentFilter.check(d("d2h5IGlzIHBvcm4gYmFk")))
+        assertNull(ContentFilter.check(d("2K3Zg9mFINmF2LTYp9mH2K/YqSDYp9mE2KfYqNin2K3Zitip")))
+        assertNull(ContentFilter.check(d("2KPYttix2KfYsSDYp9mE2KXYqNin2K3Zitip")))
+        assertNotNull(ContentFilter.check(d("cG9ybmh1YiBzdG9w")))
+    }
+
+    @Test
+    fun finishedWaitOnlyOpensForAWhile() {
+        val t0 = 1_000_000L
+        val p = ProtectionState(active = true, exitRequestedAtMs = t0)
+        val ready = t0 + ProtectionState.FALLBACK_EXIT_DELAY_MS
+        assertTrue(p.isExitReady(ready))
+        assertTrue(p.isExitReady(ready + ProtectionState.EXIT_WINDOW_MS - 1))
+        assertFalse(p.isExitReady(ready + ProtectionState.EXIT_WINDOW_MS))
+        assertTrue(p.isExitExpired(ready + ProtectionState.EXIT_WINDOW_MS))
+        assertFalse(p.isExitExpired(ready))
+    }
+
+    @Test
+    fun chromeCountsAsABrowserOnlyWhenAllAreBlocked() {
+        val chrome = LockdownController.CHROME
+        assertFalse(LockdownController.isOtherBrowser(chrome, setOf(chrome), "app.esc.hell"))
+        assertTrue(LockdownController.isOtherBrowser(chrome, setOf(chrome), "app.esc.hell", includeChrome = true))
+        assertTrue(LockdownController.isOtherBrowser("org.mozilla.firefox", emptySet(), "app.esc.hell"))
+        assertFalse(LockdownController.isOtherBrowser("app.esc.hell", emptySet(), "app.esc.hell", includeChrome = true))
+    }
+
+    @Test
+    fun appStoresAndGoogleAppOnlyWhenChosen() {
+        assertTrue(LockdownController.isAppStore("com.android.vending"))
+        assertFalse(LockdownController.isAppStore("com.whatsapp"))
+        val google = LockdownController.GOOGLE_APP
+        assertFalse(LockdownController.isOtherBrowser(google, emptySet(), "app.esc.hell"))
+        assertTrue(LockdownController.isOtherBrowser(google, emptySet(), "app.esc.hell", includeChrome = true))
+    }
+
+    @Test
+    fun installPromptBlockedOnlyWhenStoresAreClosed() {
+        val install = listOf("Chrome Beta", "Do you want to install this app?", "Cancel", "Install")
+        val update = listOf("esc", "Do you want to update this app?", "Cancel", "Update")
+        val pkg = "com.google.android.packageinstaller"
+        assertTrue(TamperGuardDetector.evaluateScreen(pkg, install, protectionActive = true, blockInstalls = true).isTamperAttempt)
+        assertFalse(TamperGuardDetector.evaluateScreen(pkg, install, protectionActive = true, blockInstalls = false).isTamperAttempt)
+        assertFalse(TamperGuardDetector.evaluateScreen(pkg, update, protectionActive = true, blockInstalls = true).isTamperAttempt)
+    }
+
+    @Test
+    fun inAppPagesCheckSitesOnly() {
+        assertNotNull(ContentFilter.checkSites(listOf("Back", d("cG9ybmh1Yi5jb20="), "Share")))
+        assertNotNull(ContentFilter.checkSites(listOf(d("aHR0cHM6Ly9tLnh2aWRlb3MuY29tL3ZpZGVvMQ=="))))
+        assertNull(ContentFilter.checkSites(listOf(d("SG93IHRvIHF1aXQgcG9ybiBmb3IgZ29vZA=="), "nytimes.com")))
+    }
+
+    @Test
+    fun nickTheNameIsNotBlocked() {
+        assertNull(ContentFilter.check(d("2YbZitmDINis2YjZhtin2LM=")))
+        assertNotNull(ContentFilter.check(d("2YbZitmD")))
+    }
+
+    @Test
+    fun socialMediaAppsAndSites() {
+        assertTrue(SocialMedia.isApp("com.instagram.android"))
+        assertTrue(SocialMedia.isApp("com.zhiliaoapp.musically"))
+        assertFalse(SocialMedia.isApp("com.whatsapp"))
+        assertTrue(SocialMedia.isApp("org.telegram.messenger"))
+        assertTrue(SocialMedia.isApp("org.thunderdog.challegram"))
+        assertEquals("t.me", SocialMedia.siteIn("t.me/somechannel"))
+        assertEquals("telegram.org", SocialMedia.siteIn("web.telegram.org/k/"))
+        assertEquals("x.com", SocialMedia.siteIn("x.com/home"))
+        assertEquals("reddit.com", SocialMedia.siteIn("https://old.reddit.com/r/all"))
+        assertEquals("instagram.com", SocialMedia.siteIn("m.instagram.com"))
+        assertNull(SocialMedia.siteIn("netflix.com"))
+        assertNull(SocialMedia.siteIn("example.com"))
+        assertNull(SocialMedia.siteIn("Search Google or type URL"))
     }
 
     @Test
