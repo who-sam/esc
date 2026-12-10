@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home-screen widget palette (light). Mirrors EscColors: surface, ink, inkMuted, hairline, growth. -->
+<!-- Home-screen widget palette (light): frosted white glass over the wallpaper. -->
 <resources>
-    <color name="widget_surface">#F7F7F3</color>
-    <color name="widget_hairline">#D3D5CD</color>
+    <color name="widget_glass_start">#C2FFFFFF</color>
+    <color name="widget_glass_end">#8FF4F5F0</color>
+    <color name="widget_glass_edge">#99FFFFFF</color>
+    <color name="widget_hairline">#26151614</color>
     <color name="widget_ink">#151614</color>
-    <color name="widget_muted">#5E6159</color>
-    <color name="widget_growth">#4A6B22</color>
-    <color name="widget_button">#151614</color>
+    <color name="widget_muted">#B3151614</color>
+    <color name="widget_growth">#3E5C1B</color>
+    <color name="widget_dot_off">#80151614</color>
+    <color name="widget_button">#E6151614</color>
     <color name="widget_on_button">#F4F4EF</color>
     <color name="widget_ripple">#33F4F4EF</color>
-    <dimen name="widget_corner_radius">24dp</dimen>
+    <dimen name="widget_corner_radius">28dp</dimen>
 </resources>

@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home-screen widget palette (dark). Mirrors EscColors dark. -->
+<!-- Home-screen widget palette (dark): smoked glass over the wallpaper. -->
 <resources>
-    <color name="widget_surface">#171816</color>
-    <color name="widget_hairline">#2B2D29</color>
-    <color name="widget_ink">#EDEEE8</color>
-    <color name="widget_muted">#9EA198</color>
-    <color name="widget_growth">#B5CC78</color>
-    <color name="widget_button">#EDEEE8</color>
+    <color name="widget_glass_start">#A6202220</color>
+    <color name="widget_glass_end">#8C0B0C0B</color>
+    <color name="widget_glass_edge">#33FFFFFF</color>
+    <color name="widget_hairline">#26FFFFFF</color>
+    <color name="widget_ink">#F2F3EE</color>
+    <color name="widget_muted">#B3F2F3EE</color>
+    <color name="widget_growth">#C2DA84</color>
+    <color name="widget_dot_off">#80F2F3EE</color>
+    <color name="widget_button">#EBF2F3EE</color>
     <color name="widget_on_button">#0D0E0D</color>
     <color name="widget_ripple">#330D0E0D</color>
 </resources>

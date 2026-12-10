@@ -58,7 +58,10 @@ object EscBackground {
         val panicUntilMs: Long,
         val reminders: ReminderPrefs,
         val pledgedToday: Boolean,
-        val checkedInToday: Boolean
+        val checkedInToday: Boolean,
+        /** The widget shows the verse of the day only with Islamic reminders on, and it changes daily. */
+        val islamic: Boolean,
+        val today: String
     ) {
         companion object {
             fun of(state: EscUiState, now: Long): SurfaceKey {
@@ -71,7 +74,9 @@ object EscBackground {
                     panicUntilMs = p.panicUntilMs,
                     reminders = state.reminders,
                     pledgedToday = today?.pledged == true,
-                    checkedInToday = today?.checkedIn == true
+                    checkedInToday = today?.checkedIn == true,
+                    islamic = state.islamicReminders,
+                    today = LocalDate.now().toString()
                 )
             }
         }

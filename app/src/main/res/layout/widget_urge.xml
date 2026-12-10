@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  esc's 2x1 home-screen widget: the current streak and a one-tap "Urge help" button.
+  esc's home-screen widget: translucent glass with the streak, a status dot and a one-tap
+  "Urge help" pill. Taller placements add the verse of the day under a hairline.
   RemoteViews only: platform views, no custom classes. The default texts double as the
   Android 12+ picker preview (widget_info previewLayout); EscWidgetProvider sets the real ones.
 -->
@@ -9,65 +10,124 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    android:clipToOutline="true"
     android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="6dp">
+    android:orientation="vertical"
+    android:paddingStart="18dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="10dp">
 
     <LinearLayout
-        android:id="@+id/widget_info"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:background="?android:attr/selectableItemBackground"
-        android:gravity="center_vertical|start"
-        android:minHeight="48dp"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_info"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical|start"
+            android:minHeight="48dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.02"
+                android:maxLines="1"
+                android:text="@string/widget_preview_count"
+                android:textColor="@color/widget_growth"
+                android:textSize="30sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_dot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_dot_on" />
+
+                <TextView
+                    android:id="@+id/widget_caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_preview_caption"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/widget_count"
+            android:id="@+id/widget_urge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_button_background"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
+            android:gravity="center"
             android:maxLines="1"
-            android:text="@string/widget_preview_count"
-            android:textColor="@color/widget_growth"
-            android:textSize="26sp" />
-
-        <TextView
-            android:id="@+id/widget_caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:letterSpacing="0.04"
-            android:maxLines="1"
-            android:text="@string/widget_preview_caption"
-            android:textAllCaps="true"
-            android:textColor="@color/widget_muted"
-            android:textSize="11sp" />
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="@string/widget_urge_label"
+            android:textColor="@color/widget_on_button"
+            android:textSize="14sp" />
     </LinearLayout>
 
+    <FrameLayout
+        android:id="@+id/widget_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="8dp"
+        android:background="@color/widget_hairline"
+        android:visibility="gone" />
+
     <TextView
-        android:id="@+id/widget_urge"
+        android:id="@+id/widget_verse"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:fontFamily="serif"
+        android:lineSpacingExtra="2dp"
+        android:maxLines="4"
+        android:textColor="@color/widget_ink"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_cite"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:background="@drawable/widget_button_background"
-        android:ellipsize="end"
+        android:layout_marginTop="4dp"
         android:fontFamily="sans-serif-medium"
-        android:gravity="center"
+        android:letterSpacing="0.08"
         android:maxLines="1"
-        android:minWidth="48dp"
-        android:minHeight="48dp"
-        android:paddingStart="18dp"
-        android:paddingEnd="18dp"
-        android:text="@string/widget_urge_label"
-        android:textColor="@color/widget_on_button"
-        android:textSize="14sp" />
+        android:textAllCaps="true"
+        android:textColor="@color/widget_growth"
+        android:textSize="10sp"
+        android:visibility="gone" />
 </LinearLayout>

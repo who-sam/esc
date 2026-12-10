@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home-screen widget card: the app's surface colour, a hairline edge, large rounded corners. -->
+<!-- Widget card: translucent glass (a soft diagonal gradient), a thin light edge, launcher-matched corners. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/widget_surface" />
+    <gradient
+        android:angle="315"
+        android:endColor="@color/widget_glass_end"
+        android:startColor="@color/widget_glass_start"
+        android:type="linear" />
     <stroke
         android:width="1dp"
-        android:color="@color/widget_hairline" />
+        android:color="@color/widget_glass_edge" />
     <corners android:radius="@dimen/widget_corner_radius" />
 </shape>

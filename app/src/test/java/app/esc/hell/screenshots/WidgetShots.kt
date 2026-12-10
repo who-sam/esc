@@ -49,12 +49,24 @@ class WidgetShots {
 
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(if (night) Color.rgb(32, 36, 44) else Color.rgb(176, 190, 204))
+            // A busy two-tone wallpaper, so the glass's translucency shows.
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                if (night) intArrayOf(Color.rgb(20, 40, 70), Color.rgb(90, 30, 60), Color.rgb(20, 60, 50))
+                else intArrayOf(Color.rgb(250, 190, 120), Color.rgb(120, 170, 230), Color.rgb(150, 210, 160))
+            )
             setPadding(px(16), px(16), px(16), px(16))
         }
-        // (state, width dp, height dp): a 2x1 cell on a phone, a compact 2x1, a 4x1 stretch, and protection off.
-        listOf(Triple(on, 200, 64), Triple(on, 140, 64), Triple(on, 330, 72), Triple(off, 200, 64), Triple(off, 140, 64)).forEach { (state, w, h) ->
-            val options = Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w) }
+        // (state, width dp, height dp): a 2x1 cell on a phone, a compact 2x1, a 4x1 stretch, a 4x2 with
+        // the verse of the day, protection off, and a 4x2 with Islamic reminders off.
+        listOf(
+            Triple(on, 200, 76), Triple(on, 140, 76), Triple(on, 330, 80), Triple(on, 330, 170), Triple(on.copy(), 330, 220),
+            Triple(off, 200, 76), Triple(off.copy(islamicReminders = false), 330, 170)
+        ).forEach { (state, w, h) ->
+            val options = Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
+            }
             val frame = FrameLayout(activity)
             val view = EscWidgetProvider.render(activity, state, options).apply(activity, frame)
             frame.addView(view, FrameLayout.LayoutParams(px(w), px(h)))

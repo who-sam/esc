@@ -197,7 +197,7 @@ class BackgroundSurfacesTest {
     fun widgetText() {
         val off = WidgetContent.from(EscUiState(), now, compact = false)
         assertEquals("esc", off.count)
-        assertEquals("Off", off.caption)
+        assertEquals("Protection off", off.caption)
         val one = WidgetContent.from(active(1), now, compact = false)
         assertEquals("1", one.count)
         assertEquals("day clean", one.caption)

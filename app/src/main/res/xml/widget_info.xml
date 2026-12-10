@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  2x1 widget. No periodic host updates: EscWidgetProvider is refreshed by the app when the
+  2x1 widget, resizable to 4x2 (the taller size adds the verse of the day). No periodic host updates: EscWidgetProvider is refreshed by the app when the
   streak or protection changes, and by the guard watchdog job while protection is on.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
@@ -9,8 +9,8 @@
     android:minWidth="110dp"
     android:minHeight="40dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="40dp"
-    android:maxResizeHeight="120dp"
+    android:minResizeHeight="56dp"
+    android:maxResizeHeight="240dp"
     android:previewLayout="@layout/widget_urge"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="2"
