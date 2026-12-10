@@ -7,7 +7,10 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /**
- * The friend code and its hashing.
+ * The friend code, one-time codes and their hashing.
+ *
+ * Hashing is PBKDF2 and deliberately slow (tens of milliseconds): never call [hashSecret] or
+ * [verifySecret] on the main thread.
  *
  * Hash format: `pbkdf2$<iterations>$<saltB64>$<hashB64>` (PBKDF2-HMAC-SHA256).
  */
@@ -35,6 +38,24 @@ object SecurityUtils {
     fun normalizeFriendCode(input: String): String = input.uppercase().filter { it in FRIEND_CODE_ALPHABET }
 
     fun formatFriendCode(code: String): String = normalizeFriendCode(code).chunked(5).joinToString("-")
+
+    // --- One-time codes (single-use, open a short loose window) ---
+
+    /** 10 symbols = 50 bits: plenty for a hashed, throttled, single-use code. */
+    const val ONE_TIME_CODE_LENGTH = 10
+
+    /** A fresh one-time code, formatted like `ABCDE-FGHJK`. Same alphabet as the friend code. */
+    fun generateOneTimeCode(): String {
+        val rnd = SecureRandom()
+        val raw = CharArray(ONE_TIME_CODE_LENGTH) { FRIEND_CODE_ALPHABET[rnd.nextInt(FRIEND_CODE_ALPHABET.length)] }
+        return formatFriendCode(String(raw))
+    }
+
+    /** True when [input], normalized, has the length of a one-time code. */
+    fun looksLikeOneTimeCode(input: String): Boolean = normalizeFriendCode(input).length == ONE_TIME_CODE_LENGTH
+
+    /** True when [input], normalized, has the length of the friend code. */
+    fun looksLikeFriendCode(input: String): Boolean = normalizeFriendCode(input).length == FRIEND_CODE_LENGTH
 
     fun hashSecret(secret: String, salt: ByteArray = generateSalt(), iterations: Int = ITERATIONS): String {
         val digest = pbkdf2(secret, salt, iterations)

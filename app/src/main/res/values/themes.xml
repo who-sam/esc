@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Esc" parent="android:Theme.Material.Light.NoActionBar">
+    <!--
+        The window theme, used only until the first Compose frame. MainActivity then sets the
+        window background and bar icons for the theme chosen in esc (which may differ from the
+        system's), so these only need to match the system's light or dark mode.
+    -->
+    <style name="Base.Theme.Esc" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/esc_background</item>
+        <item name="android:colorBackground">@color/esc_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <style name="Theme.Esc" parent="Base.Theme.Esc" />
 </resources>

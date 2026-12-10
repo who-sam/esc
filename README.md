@@ -8,32 +8,68 @@ separate app, coming separately; the last combined version is tagged `combined-1
 
 ## Features
 
-- **Protection**
+- **Setup in one place**: one guided wizard covers your reasons, a pledge, the permissions
+  checklist (live, ticks itself as each switch turns on), the family DNS filter, extra locks, the
+  friend code (with optional one-time backup codes), optional full lockdown, a summary of what turns
+  on, and a test drive. Protection only starts once the guard, uninstall protection and a secure
+  screen lock are all on.
+- **Home**: your streak with a growing plant and a ring that fills toward the next milestone (hours
+  and minutes before day one), an "I'm having an urge" button, a one-line protection status, today's
+  optional pledge and evening check-in, your reasons, and the hard stop. A banner says when protection
+  was off for a while.
+- **Protection tab**: a live health check (guard, uninstall protection, screen lock, DNS filter,
+  other browsers, battery, notifications, debugging, VPN and more), with a fix button on each
+  problem and a plain account of what each layer does and can't do.
   - Closes blocked sites and searches as you type: Chrome's address bar, search boxes inside pages,
-    and search boxes in other apps (YouTube, X, the Google app...), with your own blocked words on top.
-    Catches disguised spellings (look-alike digits, stretched or split-up words), Arabic spelling
-    variants, and ambiguous words only in context. Built-in browsers inside other apps are checked
-    against the blocked sites.
-  - Family DNS filter (CleanBrowsing or Cloudflare Family) for every app and browser.
+    and search boxes in other apps, with your own blocked words on top. Catches disguised spellings
+    (look-alike digits, stretched or split-up words), Arabic spelling variants, and ambiguous words
+    only in context. Searches for help to quit stay open. Built-in browsers inside other apps are
+    checked too.
+  - Family DNS filter (CleanBrowsing or Cloudflare Family) for every app and browser. While
+    protection is on, Chrome closes when the filter has been off for a minute or a VPN is up, with a
+    notice that says how to fix it.
   - Chrome is the only browser: other browsers, hidden spaces and app clones are closed on sight.
-    Chrome's Incognito and custom secure-DNS pages are blocked.
+    Chrome's Incognito and custom secure-DNS pages are blocked, in any language.
   - Extra locks, optional: close every browser (Chrome and the Google app too), close app stores
     (Google Play, other stores and the "install this app?" prompt), and close social media (X,
     Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and similar apps, plus their sites in
-    Chrome; WhatsApp, Messenger and Discord stay open). Each can be switched on any time; while protection is on it stays on.
-  - Anti-tamper while protection is on: esc's accessibility page, App info, the uninstall dialog,
-    device-admin deactivation, Date & time, developer options, Private DNS, VPN, factory reset,
-    users and private-space setup are backed out of, and the power-menu safe-mode prompt is dismissed.
-  - Optional device owner (`adb shell dpm set-device-owner app.esc.hell/.core.receiver.EscDeviceAdminReceiver`)
-    turns off safe mode, factory reset, USB debugging and sideloading, and enforces the DNS filter.
-- **The off switch**: a 20-character friend code (only its hash is kept), or a 7-day wait. A finished
-  wait opens the off switch for 48 hours, then the wait starts over.
-- **Streak**: days clean, best streak and slips; moving the clock doesn't change it.
-- **Urge help**: an "I'm having an urge" screen with your why-note, reachable from Home and from
-  every "page closed" notice, without unlocking esc.
-- **Progress**: 7-day pages closed, urges ridden out and bypass attempts stopped.
-- **Privacy**: opening esc asks for the phone's own unlock (fingerprint, face or screen lock).
-  On by default; switch it off in Settings.
+    Chrome; WhatsApp, Messenger and Discord stay open).
+  - **Hard stop**: every extra lock on for 1, 3, 12 or 24 hours. It can only be extended, never ended
+    early, not even with the friend code.
+  - **Loosening takes a pause**: removing blocked words, changing the DNS provider or switching an
+    extra lock off needs the friend code, a one-time code, or a 24-hour wait.
+  - Anti-tamper while protection is on: esc's accessibility page and App info (recognised by view ID
+    in any language), the uninstall dialog, device-admin deactivation, Date & time, developer options,
+    Private DNS, VPN and its consent dialog, factory reset, users and private-space setup, the
+    accessibility shortcut editor, Digital Wellbeing and permission pages that mention esc, Advanced
+    Protection, per-app language for Chrome or esc, and the "Allow debugging?" prompts are backed out
+    of, and the safe-mode prompt is dismissed, also on the lock screen. While the phone's language is
+    new and esc is still learning its wording, any Settings page that mentions esc is closed. Pages
+    that repair a failing check (Private DNS while the filter is off, for example) stay open.
+  - Optional full lockdown (device owner, `adb shell dpm set-device-owner app.esc.hell/.core.receiver.EscDeviceAdminReceiver`)
+    turns off safe mode, factory reset, USB debugging (release builds only), sideloading, network
+    reset and language changes, keeps the clock automatic, hides other browsers and sets the DNS
+    filter itself.
+- **The off switch**: a 20-character friend code (only its hash is kept), or a 7-day wait that also
+  needs 7 days of phone-on time, so moving the clock or switching the phone off doesn't shorten it.
+  A finished wait opens the off switch for 48 hours, then the wait starts over.
+- **Urge help**, reachable from Home, every "page closed" notice, a Quick Settings tile, a home-screen
+  widget and a launcher shortcut, without unlocking esc: your reasons, a guided minute of breathing,
+  a 15-minute "ride it out" timer (with a "Did it pass?" follow-up if you leave), call your friend,
+  and a few things to do instead. You can note what helped.
+- **Slips**: a calm reflection (when, what led to it, a note) that keeps your lifetime clean time
+  and shows what has helped before. Nothing is saved until you choose to.
+- **Milestones**: a celebration at 1, 3, 7, 14, 30, 60, 90, 180 and 365 days, then every year.
+- **Progress**: a month calendar of clean days, the milestone track, a 7-day chart (pages closed,
+  urges, bypass attempts stopped), all-time totals, what helps you most, patterns worked out on the
+  phone, a protection log with any gaps, and a plain-text weekly summary to share.
+- **Check-ins and reminders**: an optional morning pledge and evening check-in (mood, urges, a note).
+  Reminders and an ongoing status notification are off until you switch them on. The alert when
+  protection is paused is always on, backed by a watchdog job.
+- **Privacy**: esc has no internet permission; everything stays on the phone. Opening esc asks for
+  the phone's own unlock (fingerprint, face or screen lock), on by default. Updating esc from a file
+  needs the friend code or a one-time code while protection is on.
+- Light and dark themes, TalkBack labels, large-font layouts and reduced motion throughout.
 - Direct Boot aware: state lives in device-protected storage, so protection resumes after a reboot
   before the first unlock.
 
@@ -41,10 +77,33 @@ separate app, coming separately; the last combined version is tagged `combined-1
 
 Requires **JDK 17 or 21** and **Android SDK Platform 35 + Build-Tools 35.0.0**.
 
+For a phone you rely on, install the **release** build. Release builds switch USB debugging off
+under full lockdown. Debug builds leave it on so esc can still be developed on the phone, and with
+debugging on, a computer that has been allowed to connect can switch protection off.
+
 ```bash
 export ANDROID_HOME=/path/to/Android/Sdk
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+The release build is signed with the key in `keystore.properties` + `release.jks` (kept out of
+version control). Without them it falls back to the debug key, which anyone with this source tree
+has, so create a real key before relying on it. Keep a backup: updates must be signed with the same
+key.
+
+For development only:
+
+```bash
+./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Screenshot tests (Robolectric + Roborazzi) are opt-in. Render every screen in light and dark into
+`app/build/outputs/roborazzi/` with:
+
+```bash
+./gradlew recordRoborazziDebug --tests 'app.esc.hell.screenshots.*'
 ```
 
 *(Note: `gradle.properties` sets `org.gradle.java.home=/home/whosam/.toolchains/jdk21` for local Gradle 8.9 compatibility on machines where the system default JDK is 27. Adjust or remove that line if building on another host.)*

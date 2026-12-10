@@ -1,62 +1,43 @@
 package app.esc.hell.ui.theme
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 // ---------------------------------------------------------------------------------------------
 // Surfaces & text
@@ -68,30 +49,32 @@ fun EscCard(
     onClick: (() -> Unit)? = null,
     borderColor: Color? = null,
     containerColor: Color? = null,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    contentPadding: PaddingValues = PaddingValues(EscSpacing.card),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val c = EscTheme.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = EscShapes.large
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(containerColor ?: c.surface)
             .border(1.dp, borderColor ?: c.hairline, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(contentPadding),
         content = content
     )
 }
 
+/** Small caps section title. Marked as a heading so screen readers can jump between sections. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color? = null) {
     Text(
         text = text.uppercase(),
-        style = EscType.label,
+        // Wide tracking eats the line at large font sizes: halve it there.
+        style = if (LocalDensity.current.fontScale > 1.3f) EscType.label.copy(letterSpacing = EscType.label.letterSpacing * 0.5f) else EscType.label,
         color = color ?: EscTheme.colors.inkMuted,
-        modifier = modifier
+        modifier = modifier.semantics { heading() }
     )
 }
 
@@ -99,13 +82,16 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color? = nu
 fun ScreenHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     val c = EscTheme.colors
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(text = title, style = EscType.headline, color = c.ink)
+        Text(text = title, style = EscType.headline, color = c.ink, modifier = Modifier.semantics { heading() })
         if (subtitle != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(EscSpacing.xs))
             Text(text = subtitle, style = EscType.bodySmall, color = c.inkMuted)
         }
     }
 }
+
+/** The tone of a [Banner]. Each tone has its own icon, so it never relies on colour alone. */
+enum class BannerTone { INFO, GROWTH, ATTENTION, ALERT }
 
 @Composable
 fun Banner(
@@ -114,42 +100,111 @@ fun Banner(
     isAlert: Boolean = true,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
+) = Banner(
+    text = text,
+    tone = if (isAlert) BannerTone.ALERT else BannerTone.INFO,
+    modifier = modifier,
+    actionLabel = actionLabel,
+    onAction = onAction
+)
+
+/**
+ * A one-line-or-more notice. ALERT and ATTENTION banners are announced politely by screen
+ * readers when they appear. The action is a full 48dp target.
+ */
+@Composable
+fun Banner(
+    text: String,
+    tone: BannerTone,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    icon: ImageVector? = null
 ) {
     val c = EscTheme.colors
+    val (container, accent, defaultIcon) = when (tone) {
+        BannerTone.INFO -> Triple(c.surfaceSunken, c.ink, EscIcons.Info)
+        BannerTone.GROWTH -> Triple(c.growthMuted, c.growth, EscIcons.Sprout)
+        BannerTone.ATTENTION -> Triple(c.attentionContainer, c.attention, EscIcons.Attention)
+        BannerTone.ALERT -> Triple(c.alertContainer, c.alert, EscIcons.Warning)
+    }
+    val announce = tone == BannerTone.ALERT || tone == BannerTone.ATTENTION
+    val hasAction = actionLabel != null && onAction != null
+    // At large font sizes the action moves under the text, so the text keeps the full width.
+    val stacked = hasAction && LocalDensity.current.fontScale > BANNER_STACK_FONT_SCALE
+    val action: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .heightIn(min = EscSpacing.touchTarget)
+                .widthIn(min = EscSpacing.touchTarget)
+                .clip(EscShapes.small)
+                .clickable(role = Role.Button, onClick = { onAction?.invoke() })
+                .padding(horizontal = EscSpacing.m),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = actionLabel.orEmpty(), style = EscType.button, color = accent, textAlign = TextAlign.Center)
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (isAlert) c.alertContainer else c.surfaceSunken)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(EscShapes.medium)
+            .background(container)
+            .padding(start = EscSpacing.l, end = if (hasAction && !stacked) EscSpacing.xs else EscSpacing.l)
+            .padding(vertical = EscSpacing.xs)
+            .then(if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+        verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (isAlert) EscIcons.Warning else EscIcons.Shield,
+            imageVector = icon ?: defaultIcon,
             contentDescription = null,
-            tint = if (isAlert) c.alert else c.ink,
-            modifier = Modifier.size(20.dp)
+            tint = accent,
+            modifier = Modifier
+                .then(if (stacked) Modifier.padding(top = EscSpacing.s + 2.dp) else Modifier)
+                .size(20.dp)
         )
-        Spacer(Modifier.width(12.dp))
-        Text(text = text, style = EscType.bodySmall, color = c.ink, modifier = Modifier.weight(1f))
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(EscSpacing.m))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = actionLabel,
-                style = EscType.button,
-                color = if (isAlert) c.alert else c.ink,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                text = text,
+                style = EscType.bodySmall,
+                color = c.ink,
+                modifier = Modifier.padding(vertical = EscSpacing.s)
             )
+            // Shifted left by its own padding so the label lines up with the text above it.
+            if (stacked) Box(Modifier.offset(x = -EscSpacing.m)) { action() }
+        }
+        if (hasAction && !stacked) {
+            Spacer(Modifier.width(EscSpacing.xs))
+            action()
         }
     }
 }
 
+private const val BANNER_STACK_FONT_SCALE = 1.3f
+
 // ---------------------------------------------------------------------------------------------
-// Buttons & controls
+// Buttons
 // ---------------------------------------------------------------------------------------------
+
+/** Max lines for button labels: two lines at large font sizes, then the button grows taller. */
+private const val BUTTON_MAX_LINES = 2
+
+@Composable
+private fun ButtonLabel(text: String, color: Color, icon: ImageVector?, iconSize: Int, gap: Int) {
+    if (icon != null) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize.dp))
+        Spacer(Modifier.width(gap.dp))
+    }
+    Text(
+        text = text,
+        style = EscType.button,
+        color = color,
+        maxLines = BUTTON_MAX_LINES,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center
+    )
+}
 
 @Composable
 fun PrimaryButton(
@@ -161,11 +216,15 @@ fun PrimaryButton(
     icon: ImageVector? = null
 ) {
     val c = EscTheme.colors
-    val bg = when {
-        !enabled -> c.surfaceSunken
-        danger -> c.alert
-        else -> c.invertedBg
-    }
+    val bg by animateColorAsState(
+        when {
+            !enabled -> c.surfaceSunken
+            danger -> c.alert
+            else -> c.invertedBg
+        },
+        EscMotion.standardOrSnap(),
+        label = "primaryBg"
+    )
     val fg = when {
         !enabled -> c.inkFaint
         danger -> c.onAlert
@@ -174,18 +233,14 @@ fun PrimaryButton(
     Row(
         modifier = modifier
             .heightIn(min = 56.dp)
-            .clip(CircleShape)
+            .clip(EscShapes.pill)
             .background(bg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = EscSpacing.xl, vertical = EscSpacing.m),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(text = text, style = EscType.button, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ButtonLabel(text, fg, icon, iconSize = 20, gap = 10)
     }
 }
 
@@ -202,133 +257,65 @@ fun SecondaryButton(
     val fg = if (enabled) c.ink else c.inkFaint
     Row(
         modifier = modifier
+            // Compact buttons draw 40dp tall but still take a 48dp touch target.
+            .minimumInteractiveComponentSize()
             .heightIn(min = if (compact) 40.dp else 56.dp)
-            .clip(CircleShape)
-            .border(1.dp, if (enabled) c.strongLine.copy(alpha = 0.5f) else c.hairline, CircleShape)
+            .clip(EscShapes.pill)
+            .border(1.dp, if (enabled) c.strongLine.copy(alpha = 0.5f) else c.hairline, EscShapes.pill)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (compact) 16.dp else 24.dp),
+            .padding(horizontal = if (compact) EscSpacing.l else EscSpacing.xl, vertical = EscSpacing.s),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text = text, style = EscType.button, color = fg, maxLines = 1)
+        ButtonLabel(text, fg, icon, iconSize = 18, gap = 8)
     }
 }
 
+/**
+ * A quiet text-only button for low-emphasis actions ("I slipped", "Not now"). Still 48dp tall.
+ * [color] defaults to muted ink.
+ */
 @Composable
-fun EscSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+fun TertiaryButton(
+    text: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    color: Color? = null
 ) {
     val c = EscTheme.colors
-    val track by animateColorAsState(if (checked) c.invertedBg else Color.Transparent, tween(160), label = "track")
-    val thumbColor by animateColorAsState(if (checked) c.invertedText else c.inkMuted, tween(160), label = "thumbColor")
-    val thumbX by animateDpAsState(if (checked) 25.dp else 8.dp, tween(160), label = "thumb")
-    val thumbSize by animateDpAsState(if (checked) 22.dp else 16.dp, tween(160), label = "thumbSize")
-    Box(
-        modifier = modifier
-            .alpha(if (enabled) 1f else 0.38f)
-            .size(width = 52.dp, height = 32.dp)
-            .clip(CircleShape)
-            .background(track)
-            .border(1.6.dp, if (checked) c.invertedBg else c.inkMuted, CircleShape)
-            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbX)
-                .size(thumbSize)
-                .clip(CircleShape)
-                .background(thumbColor)
-        )
-    }
-}
-
-@Composable
-fun <T> SegmentedControl(
-    options: List<T>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    label: (T) -> String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val c = EscTheme.colors
+    val fg = if (enabled) color ?: c.inkMuted else c.inkFaint
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(c.surfaceSunken)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        options.forEach { option ->
-            val isSel = option == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(CircleShape)
-                    .background(if (isSel) c.invertedBg else Color.Transparent)
-                    .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(option) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label(option),
-                    style = EscType.button.copy(fontSize = EscType.bodySmall.fontSize),
-                    color = when {
-                        isSel -> c.invertedText
-                        enabled -> c.ink
-                        else -> c.inkFaint
-                    },
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-/** A settings-style row: title + subtitle on the left, [trailing] on the right. */
-@Composable
-fun ListRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    subtitleColor: Color? = null,
-    leading: (@Composable () -> Unit)? = null,
-    onClick: (() -> Unit)? = null,
-    trailing: (@Composable RowScope.() -> Unit)? = null
-) {
-    val c = EscTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 12.dp),
+            .heightIn(min = EscSpacing.touchTarget)
+            .clip(EscShapes.pill)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = EscSpacing.l, vertical = EscSpacing.s),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(14.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = EscType.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(text = subtitle, style = EscType.bodySmall, color = subtitleColor ?: c.inkMuted)
-            }
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(12.dp))
-            trailing()
-        }
+        ButtonLabel(text, fg, icon, iconSize = 18, gap = 8)
     }
+}
+
+/**
+ * A caption that explains why the button above or below it is disabled. Announced politely when it
+ * changes. Shows nothing when [reason] is null.
+ */
+@Composable
+fun DisabledReason(reason: String?, modifier: Modifier = Modifier) {
+    if (reason.isNullOrBlank()) return
+    Text(
+        text = reason,
+        style = EscType.bodySmall,
+        color = EscTheme.colors.inkMuted,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = EscSpacing.xs)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
 }
 
 @Composable
@@ -351,175 +338,11 @@ fun IconAction(
 ) {
     Box(
         modifier = modifier
-            .size(44.dp)
-            .clip(CircleShape)
+            .size(EscSpacing.touchTarget)
+            .clip(EscShapes.pill)
             .clickable(onClick = onClick, role = Role.Button),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = contentDescription, tint = tint ?: EscTheme.colors.ink, modifier = Modifier.size(22.dp))
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Dial
-// ---------------------------------------------------------------------------------------------
-
-/**
- * Tick ring. [progress] 0..1 lights ticks clockwise from 12 o'clock.
- * When [onDrag] is set, dragging around the ring reports *continuous* angle deltas (no jump
- * when crossing 12 o'clock) so the caller can accumulate and snap values.
- */
-@Composable
-fun TickDial(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    size: Dp = 260.dp,
-    tickCount: Int = 60,
-    showHandle: Boolean = false,
-    onDrag: ((deltaTurns: Float) -> Unit)? = null,
-    onTapAt: ((turns: Float) -> Unit)? = null,
-    center: @Composable BoxScope.() -> Unit
-) {
-    val c = EscTheme.colors
-    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(220), label = "dial")
-    val dragCb by rememberUpdatedState(onDrag)
-    val tapCb by rememberUpdatedState(onTapAt)
-
-    fun angleTurns(p: Offset, w: Float, h: Float): Float {
-        var deg = Math.toDegrees(atan2((p.y - h / 2f).toDouble(), (p.x - w / 2f).toDouble())) + 90.0
-        if (deg < 0) deg += 360.0
-        return (deg / 360.0).toFloat()
-    }
-
-    val gestures = if (onDrag != null || onTapAt != null) {
-        var lastTurns by remember { mutableFloatStateOf(0f) }
-        Modifier
-            .pointerInput(Unit) {
-                detectTapGestures { pos -> tapCb?.invoke(angleTurns(pos, this.size.width.toFloat(), this.size.height.toFloat())) }
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { pos -> lastTurns = angleTurns(pos, this.size.width.toFloat(), this.size.height.toFloat()) }
-                ) { change, _ ->
-                    change.consume()
-                    val t = angleTurns(change.position, this.size.width.toFloat(), this.size.height.toFloat())
-                    var d = t - lastTurns
-                    if (d > 0.5f) d -= 1f
-                    if (d < -0.5f) d += 1f
-                    lastTurns = t
-                    dragCb?.invoke(d)
-                }
-            }
-    } else {
-        Modifier
-    }
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .then(gestures),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val ctr = Offset(this.size.width / 2f, this.size.height / 2f)
-            val outer = this.size.minDimension / 2f - 6.dp.toPx()
-            val major = 14.dp.toPx()
-            val minor = 8.dp.toPx()
-            val lit = (animated * tickCount).roundToInt()
-            for (i in 0 until tickCount) {
-                val a = ((i.toFloat() / tickCount) * 360f - 90f) * (PI / 180.0)
-                val isMajor = i % 5 == 0
-                val len = if (isMajor) major else minor
-                val cosA = cos(a).toFloat()
-                val sinA = sin(a).toFloat()
-                val on = i < lit
-                drawLine(
-                    color = if (on) c.ink else c.hairline,
-                    start = Offset(ctr.x + (outer - len) * cosA, ctr.y + (outer - len) * sinA),
-                    end = Offset(ctr.x + outer * cosA, ctr.y + outer * sinA),
-                    strokeWidth = if (on) 2.4.dp.toPx() else 1.4.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-            }
-            val inner = outer - major - 12.dp.toPx()
-            drawCircle(color = c.hairline, radius = inner, center = ctr, style = Stroke(1.dp.toPx()))
-            if (showHandle || animated > 0f) {
-                val a = (animated * 360f - 90f) * (PI / 180.0)
-                val r = inner
-                val dot = Offset(ctr.x + r * cos(a).toFloat(), ctr.y + r * sin(a).toFloat())
-                drawCircle(color = c.background, radius = 9.dp.toPx(), center = dot)
-                drawCircle(color = c.ink, radius = if (showHandle) 7.dp.toPx() else 4.5.dp.toPx(), center = dot)
-            }
-        }
-        Box(contentAlignment = Alignment.Center, content = center)
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Charts
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-fun WeekBars(
-    labels: List<String>,
-    values: List<Int>,
-    modifier: Modifier = Modifier,
-    highlightIndex: Int = values.lastIndex,
-    valueFormatter: (Int) -> String = { it.toString() }
-) {
-    val c = EscTheme.colors
-    val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(170.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom
-    ) {
-        values.forEachIndexed { i, v ->
-            val frac by animateFloatAsState(v / max.toFloat(), tween(400), label = "bar$i")
-            val hl = i == highlightIndex
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = if (v > 0) valueFormatter(v) else "",
-                    style = EscType.label,
-                    color = if (hl) c.ink else c.inkMuted,
-                    maxLines = 1
-                )
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier
-                        .width(14.dp)
-                        .height(110.dp),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(c.surfaceSunken)
-                    )
-                    if (v > 0) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(frac.coerceAtLeast(0.08f))
-                                .clip(CircleShape)
-                                .background(if (hl) c.ink else c.inkMuted)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = labels.getOrElse(i) { "" },
-                    style = EscType.label,
-                    color = if (hl) c.ink else c.inkMuted
-                )
-            }
-        }
     }
 }

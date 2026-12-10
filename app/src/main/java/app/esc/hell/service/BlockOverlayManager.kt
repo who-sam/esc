@@ -8,6 +8,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
@@ -15,6 +16,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -27,7 +29,9 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.esc.hell.data.EscRepository
 import app.esc.hell.model.ThemePreference
+import app.esc.hell.ui.overlay.NoticeStats
 import app.esc.hell.ui.overlay.NoticeOverlayScreen
 import app.esc.hell.ui.theme.EscTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,8 +111,7 @@ class BlockOverlayManager(
     fun showOrUpdate(payload: OverlayPayload) {
         payloadFlow.value = payload
         handler.removeCallbacks(autoDismiss)
-        val duration = if (payload.alertKind == OverlayAlertKind.CONTENT_BLOCKED) CONTENT_NOTICE_DURATION_MS else NOTICE_DURATION_MS
-        handler.postDelayed(autoDismiss, duration)
+        handler.postDelayed(autoDismiss, displayDurationFor(payload.alertKind))
 
         if (isShowing && rootContainer != null) return
         attach()
@@ -129,7 +132,8 @@ class BlockOverlayManager(
                         NoticeOverlayScreen(
                             payload = current,
                             onDismiss = { listener.onDismissNotice() },
-                            onRideItOut = { listener.onOpenUrgeHelp() }
+                            onRideItOut = { listener.onOpenUrgeHelp() },
+                            stats = remember(current.nonce) { currentStats() }
                         )
                     }
                 }
@@ -161,6 +165,28 @@ class BlockOverlayManager(
             isShowing = false
         }
     }
+
+    /**
+     * How long a notice stays up. The base time already covers the tap guard. People who asked the
+     * system for longer timeouts (Accessibility > Time to take action) get theirs.
+     */
+    private fun displayDurationFor(kind: OverlayAlertKind): Long {
+        val base = if (kind == OverlayAlertKind.CONTENT_BLOCKED) CONTENT_NOTICE_DURATION_MS else NOTICE_DURATION_MS
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return base
+        val am = context.getSystemService(AccessibilityManager::class.java) ?: return base
+        return am.getRecommendedTimeoutMillis(
+            base.toInt(),
+            AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
+        ).toLong().coerceAtLeast(base)
+    }
+
+    /** The streak line for the notice, from the in-memory state (no disk access). Null when off. */
+    private fun currentStats(): NoticeStats? = runCatching {
+        val state = EscRepository.getInstance(context).state.value
+        val p = state.protection
+        if (!p.active && p.cleanSinceMs <= 0L) return@runCatching null
+        NoticeStats(cleanDays = p.currentStreakDays(), urgesRidden = state.lifetime.urgesResisted)
+    }.getOrNull()
 
     fun refreshLayoutBounds() {
         val container = rootContainer ?: return
@@ -239,7 +265,8 @@ class BlockOverlayManager(
 
     companion object {
         private const val TAG = "BlockOverlayManager"
-        private const val NOTICE_DURATION_MS = 2_600L
+        // Long enough to read a title, a line and the streak, after the 700 ms tap guard.
+        private const val NOTICE_DURATION_MS = 4_000L
         private const val CONTENT_NOTICE_DURATION_MS = 8_000L
     }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Android 12+ splash screen (platform API, no library): the paper or ink background with the
+        esc mark on the app icon's dark disc. Base.Theme.Esc resolves to the light or night variant.
+    -->
+    <style name="Theme.Esc" parent="Base.Theme.Esc">
+        <item name="android:windowSplashScreenBackground">@color/esc_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/esc_icon_background</item>
+    </style>
+</resources>

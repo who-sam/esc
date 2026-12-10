@@ -43,6 +43,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Long-press shortcut "I'm having an urge" (opens urge help, no unlock gate). -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <service
@@ -94,7 +98,47 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.USER_UNLOCKED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
+        </receiver>
+
+        <!-- Reminder alarms and notification buttons. Only esc's own explicit PendingIntents reach it. -->
+        <receiver
+            android:name=".core.notify.NotificationActionReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <!-- Guard watchdog: periodic JobScheduler job while protection is on. -->
+        <service
+            android:name=".core.watchdog.GuardWatchdogJob"
+            android:directBootAware="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Quick Settings tile "Urge help". -->
+        <service
+            android:name=".core.surface.UrgeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_urge"
+            android:label="@string/tile_urge_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- 2x1 home-screen widget: streak + "Urge help". -->
+        <receiver
+            android:name=".core.surface.EscWidgetProvider"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
         </receiver>
 
     </application>

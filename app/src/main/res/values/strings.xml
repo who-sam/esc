@@ -5,4 +5,15 @@
     <!-- TamperGuardDetector.SERVICE_DESCRIPTION_MARKER matches this text: keep them in step. -->
     <string name="accessibility_service_description">Keeps blocked sites closed in Chrome and in other apps\' search boxes, keeps other browsers closed, and stops protection from being switched off in Settings while it\'s on.</string>
     <string name="device_admin_description">Keeps esc from being uninstalled while protection is on.</string>
+
+    <!-- Quick access: launcher shortcut, Quick Settings tile, home-screen widget. -->
+    <string name="shortcut_urge_short">Urge help</string>
+    <string name="shortcut_urge_long">I\'m having an urge</string>
+    <string name="shortcut_urge_disabled">Open esc to get urge help</string>
+    <string name="tile_urge_label">Urge help</string>
+    <string name="widget_urge_label">Urge help</string>
+    <string name="widget_description">Your streak and one-tap urge help.</string>
+    <!-- Picker preview values only; the live widget sets its own text. -->
+    <string name="widget_preview_count" translatable="false">12</string>
+    <string name="widget_preview_caption">days clean</string>
 </resources>

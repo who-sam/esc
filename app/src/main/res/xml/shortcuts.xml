@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Static launcher shortcut (long-press the esc icon). Opens urge help straight away: MainActivity
+  shows the urge flow before its unlock gate. Extras are typed by aapt, so "true" is a boolean.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_urge"
+        android:shortcutDisabledMessage="@string/shortcut_urge_disabled"
+        android:shortcutId="urge_help"
+        android:shortcutLongLabel="@string/shortcut_urge_long"
+        android:shortcutShortLabel="@string/shortcut_urge_short">
+        <intent
+            android:action="app.esc.hell.action.OPEN_URGE"
+            android:targetClass="app.esc.hell.MainActivity"
+            android:targetPackage="app.esc.hell">
+            <extra
+                android:name="open_urge"
+                android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>

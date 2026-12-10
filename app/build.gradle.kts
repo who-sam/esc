@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -75,6 +76,8 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            // Robolectric (screenshot tests) needs the merged resources.
+            isIncludeAndroidResources = true
         }
     }
 }
@@ -95,4 +98,17 @@ dependencies {
     implementation(libs.androidx.material3)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+}
+
+// Screenshot tests (app/src/test/.../screenshots) are opt-in: they start Robolectric and take a while.
+// They run only for the Roborazzi tasks, e.g. `./gradlew recordRoborazziDebug`; PNGs land in
+// app/build/outputs/roborazzi. Plain `./gradlew testDebugUnitTest` skips them.
+val wantsScreenshots = gradle.startParameter.taskNames.any { it.contains("Roborazzi", ignoreCase = true) }
+tasks.withType<Test>().configureEach {
+    if (!wantsScreenshots) exclude("**/screenshots/**")
 }

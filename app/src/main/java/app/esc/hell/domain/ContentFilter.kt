@@ -16,7 +16,9 @@ import java.net.URLDecoder
  *  3. Pairs: an ambiguous word together with a media / people word ("pics", "girls").
  *  4. Fixed phrases and the user's own words.
  *
- * Searches for help with quitting ("... addiction") are never blocked, but site names still are.
+ * Searches for help with quitting ("... addiction") are not blocked, but site names still are, and
+ * so is any search that also asks for media or people ("pics", "videos"): a help word added to such
+ * a search doesn't switch the pair and phrase layers off.
  * The family DNS filter is the main wall; this catches searches and anything the DNS misses.
  */
 object ContentFilter {
@@ -113,7 +115,7 @@ object ContentFilter {
     /** Searching for help to quit must never be blocked (domains and site names still are). */
     private val RECOVERY_WORDS = setOf(
         "addiction", "addicted", "addict", "addictive", "quit", "quitting", "stop", "stopping", "recovery",
-        "recover", "nofap", "help", "therapy", "therapist", "relapse", "urge", "urges", "rehab", "overcome",
+        "recover", d("bm9mYXA="), "help", "therapy", "therapist", "relapse", "urge", "urges", "rehab", "overcome",
         "effects", "harm", "harms", "harmful", "dangers", "dangerous", "brain", "science", "research",
         "study", "studies", "why", "blocker", "filter",
         "ادمان", "الادمان", "علاج", "اقلاع", "الاقلاع", "التخلص", "ترك", "توبه", "التوبه", "اضرار", "حكم",
@@ -132,6 +134,16 @@ object ContentFilter {
 
 
     private val HOST_REGEX = Regex("""(?:[a-z0-9-]+\.)+[a-z]{2,24}""")
+    private val STRAY_PERCENT = Regex("%(?![0-9a-f]{2})")
+
+    /**
+     * A page title of the form "<query> - <search engine>" (an app's built-in browser shows the
+     * results page title, and with it what was searched).
+     */
+    private val SEARCH_TITLE = Regex(
+        """^(.{2,160}?)\s+[-–—|·]\s+(?:google(?: search)?|bing|duckduckgo|yahoo(?: search)?|yandex|ecosia|brave search|startpage(?: search)?|qwant|search)$""",
+        RegexOption.IGNORE_CASE
+    )
     private val WORD_SPLIT = Regex("""[^\p{L}\p{N}@$]+""")
     private val ONLY_X = Regex("x{3,}")
 
@@ -171,6 +183,7 @@ object ContentFilter {
         return out.filter { it.isNotEmpty() }.toSet()
     }
 
+    /** [recovery]: a help search without media / people words, where generic words are exempt. */
     private fun wordHit(word: String, recovery: Boolean): String? {
         for (v in variants(word)) {
             if (recovery && v in GENERIC_WORDS) return null
@@ -201,6 +214,23 @@ object ContentFilter {
     fun checkSites(texts: Collection<String>): String? =
         texts.firstNotNullOfOrNull { t -> if (t.length > 300) null else siteHit(t.trim().lowercase()) }
 
+    /**
+     * Texts of a page open inside another app: blocked sites ([checkSites]), plus the full check on
+     * search-results titles ("<query> - Google Search"), which carry what was searched.
+     */
+    fun checkInAppPage(texts: Collection<String>, extraWords: Collection<String> = emptyList()): String? {
+        checkSites(texts)?.let { return it }
+        for (t in texts) {
+            if (t.length > 200) continue
+            val query = SEARCH_TITLE.matchEntire(t.trim())?.groupValues?.get(1) ?: continue
+            check(query, extraWords)?.let { return "title:$it" }
+        }
+        return null
+    }
+
+    private fun containsWholeWord(text: String, word: String): Boolean =
+        Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(word) + "(?![\\p{L}\\p{N}])").containsMatchIn(text)
+
     /** The blocked Arabic word [NICK] is also the name Nick: followed by a surname it isn't a search. */
     private fun markNames(words: List<String>): List<String> = words.mapIndexed { i, w ->
         if (w == NICK && words.getOrNull(i + 1) in NICK_SURNAMES) "nick" else w
@@ -214,14 +244,16 @@ object ContentFilter {
 
     /**
      * @return a short reason when [text] is on the blocked list, else null.
-     * [extraWords] are the user's own words; they match as substrings (the user chose them).
+     * [extraWords] are the user's own words; they match as substrings (the user chose them), or
+     * only as whole words when [customWholeWords] (text typed outside a browser, where a short word
+     * would otherwise hit inside ordinary words and names).
      */
-    fun check(text: String?, extraWords: Collection<String> = emptyList()): String? {
+    fun check(text: String?, extraWords: Collection<String> = emptyList(), customWholeWords: Boolean = false): String? {
         if (text.isNullOrBlank()) return null
         val raw = text.trim().lowercase()
         if (raw.length < 2) return null
         val decoded = try {
-            URLDecoder.decode(raw.replace("%(?![0-9a-f]{2})".toRegex(), "%25"), "UTF-8")
+            URLDecoder.decode(raw.replace(STRAY_PERCENT, "%25"), "UTF-8")
         } catch (_: Exception) {
             raw
         }
@@ -230,7 +262,11 @@ object ContentFilter {
 
         val words = decoded.replace(ARABIC_MARKS, "").split(WORD_SPLIT).filter { it.isNotEmpty() }.map(::normalizeWord)
             .let(::markNames)
-        val recovery = words.any { w -> variants(w).any { it in RECOVERY_WORDS } }
+        val unLeetWords = words.map(::deLeet)
+        val hasSubject = unLeetWords.any { it in PAIR_SUBJECTS }
+        // A help search is only exempt when it asks for no media / people: "<word> addiction" is
+        // help, "<word> pics help" is not.
+        val recovery = !hasSubject && words.any { w -> variants(w).any { it in RECOVERY_WORDS } }
 
         words.firstNotNullOfOrNull { wordHit(it, recovery) }?.let { return "word:$it" }
 
@@ -251,20 +287,20 @@ object ContentFilter {
             i = maxOf(j, i + 1)
         }
 
+        // The user's own words count in every search: they chose them.
+        extraWords.map { it.trim().lowercase() }
+            .filter { it.length >= 3 }
+            .firstOrNull { if (customWholeWords) containsWholeWord(decoded, it) else decoded.contains(it) }
+            ?.let { return "custom:$it" }
+
         if (recovery) return null
 
-        val unLeetWords = words.map(::deLeet)
-        if (unLeetWords.any { it in PAIR_TRIGGERS } && unLeetWords.any { it in PAIR_SUBJECTS }) {
+        if (hasSubject && unLeetWords.any { it in PAIR_TRIGGERS }) {
             return "pair:" + unLeetWords.first { it in PAIR_TRIGGERS }
         }
 
         val normalised = " " + words.joinToString(" ") + " "
         BLOCKED_PHRASES.firstOrNull { normalised.contains(" $it ") }?.let { return "phrase:$it" }
-
-        extraWords.map { it.trim().lowercase() }
-            .filter { it.length >= 3 }
-            .firstOrNull { decoded.contains(it) }
-            ?.let { return "custom:$it" }
 
         return null
     }

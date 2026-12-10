@@ -96,6 +96,49 @@ class ProtectionTest {
     }
 
     @Test
+    fun helpWordsDoNotSwitchOffThePairAndPhraseLayers() {
+        // An ambiguous word with a media / people word stays blocked with a help word anywhere.
+        assertNotNull(ContentFilter.check(d("bnVkZSBwaWNzIGhlbHA=")))
+        assertNotNull(ContentFilter.check(d("d2h5IG51ZGUgcGljcw==")))
+        assertNotNull(ContentFilter.check(d("c2V4eSBnaXJscyB3aHk=")))
+        // A generic word with a media word is not a help search, whatever word is added.
+        assertNotNull(ContentFilter.check(d("cG9ybiB2aWRlb3MgaGVscA==")))
+        assertNotNull(ContentFilter.check(d("aGVscCBwb3JuIHZpZGVvcw==")))
+        // Real help searches still go through.
+        assertNull(ContentFilter.check(d("cG9ybiBhZGRpY3Rpb24=")))
+        assertNull(ContentFilter.check(d("c2V4IGFkZGljdGlvbg==")))
+        assertNull(ContentFilter.check(d("aG93IHRvIHF1aXQgcG9ybg==")))
+    }
+
+    @Test
+    fun ownWordsCountInHelpSearchesToo() {
+        assertNotNull(ContentFilter.check("how to quit someaccount", listOf("someaccount")))
+        assertNull(ContentFilter.check("how to quit sugar", listOf("someaccount")))
+    }
+
+    @Test
+    fun inAppSearchTitlesGetTheFullCheck() {
+        assertNotNull(ContentFilter.checkInAppPage(listOf("Back", d("bnVkZSBwaWNzIC0gR29vZ2xlIFNlYXJjaA=="))))
+        assertNotNull(ContentFilter.checkInAppPage(listOf(d("cG9ybiAtIEdvb2dsZSBTZWFyY2g="))))
+        assertNotNull(ContentFilter.checkInAppPage(listOf(d("cG9ybmh1Yi5jb20="))))
+        // Help searches and ordinary titles stay open.
+        assertNull(ContentFilter.checkInAppPage(listOf(d("aG93IHRvIHF1aXQgcG9ybiAtIEdvb2dsZSBTZWFyY2g="))))
+        assertNull(ContentFilter.checkInAppPage(listOf("weather tomorrow - Google Search", "Essex - Wikipedia")))
+        // Words alone in an ordinary page title are not judged (only search-results titles are).
+        assertNull(ContentFilter.checkInAppPage(listOf(d("c2V4IGFkZGljdGlvbg==") + " | Health News")))
+        assertNotNull(ContentFilter.checkInAppPage(listOf("someaccount - Bing"), listOf("someaccount")))
+    }
+
+    @Test
+    fun filterHandlesOddInput() {
+        assertNull(ContentFilter.check("100% sure"))
+        assertNull(ContentFilter.check("%zz%"))
+        assertNull(ContentFilter.check(""))
+        assertNull(ContentFilter.check(" a "))
+        assertNotNull(ContentFilter.check(d("aHR0cHM6Ly93d3cuZ29vZ2xlLmNvbS9zZWFyY2g/cT0lRDglQjMlRDklODMlRDglQjM=")))
+    }
+
+    @Test
     fun finishedWaitOnlyOpensForAWhile() {
         val t0 = 1_000_000L
         val p = ProtectionState(active = true, exitRequestedAtMs = t0)

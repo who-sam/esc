@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Same as InkColors.background in ui/theme/EscTheme.kt: keep in step. -->
     <color name="esc_background">#0D0E0D</color>
+    <color name="esc_icon_background">#121311</color>
 </resources>
