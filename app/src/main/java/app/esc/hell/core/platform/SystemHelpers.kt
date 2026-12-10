@@ -178,8 +178,19 @@ fun Context.requestForceLockRegrantIntent(): Intent = requestDeviceAdminIntent()
 }
 
 /** USB debugging is on. */
-fun Context.isAdbEnabled(): Boolean =
-    runCatching { Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1 }.getOrDefault(false)
+fun Context.isAdbEnabled(): Boolean {
+    // Android 17 reports adb_enabled as 0 to apps even while USB debugging is on, so the adb
+    // daemon's own state counts too.
+    if (runCatching { Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) }.getOrNull() == 1) return true
+    if (runCatching { systemProperty("init.svc.adbd") }.getOrNull() == "running") return true
+    return runCatching { systemProperty("sys.usb.config") }.getOrNull()?.contains("adb") == true
+}
+
+/** Reads a system property through `getprop`, which apps may run. Empty when unset or unreadable. */
+internal fun systemProperty(name: String): String =
+    ProcessBuilder("getprop", name).redirectErrorStream(true).start().let { p ->
+        p.inputStream.bufferedReader().use { it.readText().trim() }.also { p.waitFor() }
+    }
 
 /** Wireless debugging is on (Android 11+). */
 fun Context.isAdbWifiEnabled(): Boolean =
@@ -240,10 +251,13 @@ fun Context.isPrivateDnsHost(host: String): Boolean =
 
 /**
  * esc is exempt from app hibernation / permission auto-revoke (Android 11+). Null when the
- * platform has no such feature.
+ * platform has no such feature. An active device admin is always exempt: Android greys out
+ * "Manage app if unused" for it, while `isAutoRevokeWhitelisted` still reads false.
  */
 fun Context.isHibernationExempt(): Boolean? =
-    if (Build.VERSION.SDK_INT < 30) null else runCatching { packageManager.isAutoRevokeWhitelisted }.getOrNull()
+    if (Build.VERSION.SDK_INT < 30) null
+    else if (isDeviceAdminActive()) true
+    else runCatching { packageManager.isAutoRevokeWhitelisted }.getOrNull()
 
 /**
  * An accessibility shortcut (volume keys or the on-screen button) can toggle esc's guard. Null
