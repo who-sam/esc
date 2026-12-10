@@ -135,6 +135,13 @@ fun NoticeOverlayScreen(
                 Spacer(Modifier.height(EscSpacing.m))
                 Text(payload.alertReason, style = EscType.body, color = c.inkMuted, textAlign = TextAlign.Center)
             }
+            if (payload.islamic && isContent) {
+                // "Whoever fears Allah, He will make for him a way out." esc is that way out today.
+                Spacer(Modifier.height(EscSpacing.xl))
+                app.esc.hell.ui.theme.StarDivider()
+                Spacer(Modifier.height(EscSpacing.m))
+                app.esc.hell.ui.theme.VerseBlock(app.esc.hell.domain.Faith.WAY_OUT, arabicStyle = app.esc.hell.ui.theme.FaithType.verseSmall)
+            }
             if (stats != null) {
                 Spacer(Modifier.height(EscSpacing.xl))
                 StreakLine(stats)

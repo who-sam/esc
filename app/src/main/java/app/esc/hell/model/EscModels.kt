@@ -30,6 +30,8 @@ data class EscUiState(
     val onboardingDone: Boolean = false,
     /** Ask for the phone's own unlock (biometric / device credential) to open esc. */
     val requireDeviceUnlock: Boolean = true,
+    /** Show Qur'an verses, dhikr and Islamic touches (see `domain/Faith.kt`). On by default. */
+    val islamicReminders: Boolean = true,
     val protection: ProtectionState = ProtectionState(),
     val slips: List<SlipEntry> = emptyList(),
     /** One entry per day that had a pledge or a check-in, oldest first. */
@@ -122,7 +124,8 @@ enum class UrgeTool(val label: String) {
     RIDE_IT_OUT("Riding it out"),
     CALL_FRIEND("Calling my friend"),
     REASONS("My reasons"),
-    SWAP("Doing something else");
+    SWAP("Doing something else"),
+    DHIKR("Remembering Allah");
 
     companion object {
         fun fromName(name: String?): UrgeTool? = entries.firstOrNull { it.name == name }

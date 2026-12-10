@@ -55,6 +55,27 @@ object EscIcons {
         close()
     }
 
+    /** An eight-pointed star (khatam), for remembrance of Allah. */
+    val Star = icon("star", dots = listOf(Triple(12f, 12f, 1.6f))) {
+        moveTo(12.00f, 2.50f)
+        lineTo(14.45f, 6.09f)
+        lineTo(18.72f, 5.28f)
+        lineTo(17.91f, 9.55f)
+        lineTo(21.50f, 12.00f)
+        lineTo(17.91f, 14.45f)
+        lineTo(18.72f, 18.72f)
+        lineTo(14.45f, 17.91f)
+        lineTo(12.00f, 21.50f)
+        lineTo(9.55f, 17.91f)
+        lineTo(5.28f, 18.72f)
+        lineTo(6.09f, 14.45f)
+        lineTo(2.50f, 12.00f)
+        lineTo(6.09f, 9.55f)
+        lineTo(5.28f, 5.28f)
+        lineTo(9.55f, 6.09f)
+        close()
+    }
+
     /** The esc mark: a broken loop with a dot that slipped out through the gap. */
     val Mark = icon("mark", dots = listOf(Triple(18.15f, 5.1f, 2.0f))) {
         // Same geometry as the launcher icon, scaled to 24: the gap sits at the upper right.

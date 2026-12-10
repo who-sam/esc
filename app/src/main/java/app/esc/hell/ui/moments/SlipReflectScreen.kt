@@ -129,6 +129,15 @@ private fun Reflect(
         MomentBody("Be kind to yourself. Noticing what led here makes the next urge easier to spot.")
         Spacer(Modifier.height(EscSpacing.xl))
 
+        if (state.islamicReminders) {
+            // His mercy is bigger than the slip: say "astaghfirullah" and begin again.
+            app.esc.hell.ui.theme.VerseCard(
+                app.esc.hell.domain.Faith.rotating(app.esc.hell.domain.Faith.SLIP, openedAt, periodMs = 24 * 60 * 60 * 1000L),
+                label = "Turn back to Him"
+            )
+            Spacer(Modifier.height(EscSpacing.xl))
+        }
+
         StillYours(state, openedAt)
         Spacer(Modifier.height(EscSpacing.xl))
 

@@ -1,5 +1,7 @@
 package app.esc.hell.ui.setup
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +56,16 @@ internal fun typedPledgeOk(input: String) = input.trim().trimEnd('.', '!').equal
 @Composable
 internal fun WelcomeStep() {
     val c = EscTheme.colors
+    // Begin in the name of Allah. (Setup runs before the setting can be changed; it is on by default.)
+    Text(
+        app.esc.hell.domain.Faith.BISMILLAH,
+        style = app.esc.hell.ui.theme.FaithType.verse,
+        color = c.ink,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "In the name of Allah, the Most Gracious, the Most Merciful." }
+    )
+    Spacer(Modifier.height(EscSpacing.l))
     EscWordmark(size = 56.dp)
     Spacer(Modifier.height(EscSpacing.xl))
     BulletList(

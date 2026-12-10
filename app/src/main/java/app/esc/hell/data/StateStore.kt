@@ -17,6 +17,7 @@ internal class StateStore(val storage: EscStorage) {
             themePreference = storage.getThemePreference(),
             onboardingDone = storage.isOnboardingDone(),
             requireDeviceUnlock = storage.requireDeviceUnlock(),
+            islamicReminders = storage.islamicReminders(),
             protection = storage.loadProtection(),
             slips = storage.loadSlips(),
             checkIns = storage.loadCheckIns(),

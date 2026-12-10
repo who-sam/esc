@@ -48,7 +48,8 @@ import kotlin.math.sin
 @Composable
 fun MilestoneScreen(
     days: Int,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    islamic: Boolean = false
 ) {
     val c = EscTheme.colors
     val view = LocalView.current
@@ -85,8 +86,15 @@ fun MilestoneScreen(
             modifier = Modifier.semantics { heading() }
         )
         Spacer(Modifier.height(EscSpacing.m))
-        MomentBody(milestoneMessage(days), center = true)
+        MomentBody(if (islamic) "Alhamdulillah. " + milestoneMessage(days) else milestoneMessage(days), center = true)
         Spacer(Modifier.height(EscSpacing.xl))
+        if (islamic) {
+            Spacer(Modifier.height(EscSpacing.xl))
+            app.esc.hell.ui.theme.StarDivider()
+            Spacer(Modifier.height(EscSpacing.m))
+            app.esc.hell.ui.theme.VerseBlock(app.esc.hell.domain.Faith.STRENGTH[Math.floorMod(days, app.esc.hell.domain.Faith.STRENGTH.size)])
+            Spacer(Modifier.height(EscSpacing.l))
+        }
         Text(
             "Next: ${Milestones.label(next)}, ${if (next - days == 1) "1 more day" else "${next - days} more days"}.",
             style = EscType.bodySmall,

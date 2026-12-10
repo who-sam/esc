@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.esc.hell.data.EscRepository
 import app.esc.hell.model.EscUiState
@@ -68,7 +69,9 @@ class MomentsShots {
     ) = shots.render(name, tallDp = if (long) 1600 else null, screen = dialog, interact = interact, content = content)
 
     private fun click(text: String) {
-        compose.onNodeWithText(text).performClick()
+        val node = compose.onNodeWithText(text)
+        runCatching { node.performScrollTo() }
+        node.performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
     }
@@ -87,6 +90,12 @@ class MomentsShots {
     @Test fun d_urgeSwap() = render("urge_swap", interact = {
         click("Do something else")
         click("Drink a full glass of water, slowly.")
+    }) { UrgeFlow(repository, state, onClose = {}) }
+
+    @Test fun d2_urgeDhikr() = render("urge_dhikr", interact = {
+        click("Remember Allah")
+        click("0")
+        click("1")
     }) { UrgeFlow(repository, state, onClose = {}) }
 
     @Test fun e_urgeDone() = render("urge_done", interact = {

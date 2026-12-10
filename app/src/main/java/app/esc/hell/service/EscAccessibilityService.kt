@@ -313,7 +313,8 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
             alertKind = kind,
             alertTitle = title,
             alertReason = text,
-            themePreference = repository.state.value.themePreference
+            themePreference = repository.state.value.themePreference,
+            islamic = repository.state.value.islamicReminders
         )
         val run = Runnable { overlayManager?.showOrUpdate(payload) }
         if (delayMs > 0L) mainHandler.postDelayed(run, delayMs) else mainHandler.post(run)

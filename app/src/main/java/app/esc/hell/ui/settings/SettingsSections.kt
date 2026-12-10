@@ -99,6 +99,23 @@ internal fun PrivacySection(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Faith
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun FaithSection(repo: EscRepository, on: Boolean) {
+    EscSwitchRow(
+        title = "Islamic reminders",
+        checked = on,
+        onCheckedChange = { repo.setIslamicReminders(it) },
+        subtitle = "Qur'an verses on Home, in urge help and after a slip, and dhikr with a bead counter.",
+        leading = {
+            Icon(EscIcons.Star, contentDescription = null, tint = EscTheme.colors.inkMuted, modifier = Modifier.size(22.dp))
+        }
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
 // Appearance
 // ---------------------------------------------------------------------------------------------
 

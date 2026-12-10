@@ -51,6 +51,8 @@ data class OverlayPayload(
     val alertReason: String = "",
     val alertTitle: String = "",
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
+    /** Show a Qur'an verse on the notice (the user's "Islamic reminders" setting). */
+    val islamic: Boolean = false,
     val nonce: Long = System.nanoTime()
 )
 

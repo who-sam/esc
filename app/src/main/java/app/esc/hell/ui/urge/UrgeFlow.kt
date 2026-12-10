@@ -35,6 +35,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.esc.hell.data.EscRepository
 import app.esc.hell.model.EscUiState
+import app.esc.hell.domain.Faith
 import app.esc.hell.model.UrgeTool
 import app.esc.hell.ui.moments.BackgroundWrites
 import app.esc.hell.ui.moments.MomentBody
@@ -50,11 +51,13 @@ import app.esc.hell.ui.theme.EscType
 import app.esc.hell.ui.theme.PrimaryButton
 import app.esc.hell.ui.theme.SecondaryButton
 import app.esc.hell.ui.theme.SectionLabel
+import app.esc.hell.ui.theme.StarDivider
 import app.esc.hell.ui.theme.TertiaryButton
+import app.esc.hell.ui.theme.VerseBlock
 import app.esc.hell.util.formatLongDuration
 import kotlinx.coroutines.delay
 
-private enum class UrgeStep { HUB, BREATHE, RIDE_OUT, SWAP, DONE }
+private enum class UrgeStep { HUB, BREATHE, RIDE_OUT, SWAP, DHIKR, DONE }
 
 /** The current time from [clock], refreshed every [periodMs] while on screen. */
 @Composable
@@ -96,6 +99,9 @@ fun UrgeFlow(
     var recorded by rememberSaveable { mutableStateOf(false) }
     var showPanic by rememberSaveable { mutableStateOf(false) }
     var dialFailed by rememberSaveable { mutableStateOf(false) }
+    var dhikrIndex by rememberSaveable { mutableIntStateOf(0) }
+    var dhikrCount by rememberSaveable { mutableIntStateOf(0) }
+    var dhikrTotal by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         while (secondsIn < PASS_GATE_S) {
@@ -184,6 +190,7 @@ fun UrgeFlow(
                 rideStartedAt = rideStartedAt,
                 breathDone = breathDone,
                 swapsDone = swaps.size,
+                dhikrTotal = dhikrTotal,
                 dialFailed = dialFailed,
                 onOpen = ::open,
                 onCall = ::callFriend,
@@ -243,6 +250,29 @@ fun UrgeFlow(
                 })
             }
 
+            UrgeStep.DHIKR -> ToolStep(
+                title = "Remember Allah",
+                secondsIn = secondsIn,
+                onPassed = { passed(UrgeTool.DHIKR) },
+                onBack = { step = UrgeStep.HUB }
+            ) {
+                DhikrCounter(
+                    index = dhikrIndex,
+                    count = dhikrCount,
+                    onTap = {
+                        dhikrTotal++
+                        val target = Faith.DHIKR[dhikrIndex.mod(Faith.DHIKR.size)].target
+                        if (dhikrCount + 1 >= target) {
+                            dhikrCount = 0
+                            dhikrIndex = (dhikrIndex + 1) % Faith.DHIKR.size
+                        } else {
+                            dhikrCount++
+                        }
+                    },
+                    onPick = { dhikrIndex = it; dhikrCount = 0 }
+                )
+            }
+
             UrgeStep.DONE -> MomentScaffold(
                 onClose = ::finish,
                 closeLabel = "Done",
@@ -256,6 +286,7 @@ fun UrgeFlow(
                         if (phone.isNotEmpty()) add(UrgeTool.CALL_FRIEND)
                         if (reasons.isNotEmpty()) add(UrgeTool.REASONS)
                         add(UrgeTool.SWAP)
+                        if (state.islamicReminders) add(UrgeTool.DHIKR)
                     },
                     helped = UrgeTool.fromName(helped),
                     onHelped = { helped = it?.name }
@@ -279,6 +310,7 @@ private fun Hub(
     rideStartedAt: Long,
     breathDone: Boolean,
     swapsDone: Int,
+    dhikrTotal: Int,
     dialFailed: Boolean,
     onOpen: (UrgeStep, UrgeTool) -> Unit,
     onCall: () -> Unit,
@@ -310,6 +342,14 @@ private fun Hub(
         MomentBody("An urge peaks and fades, usually within minutes. You don't have to fight it. Just don't act on it.")
         Spacer(Modifier.height(EscSpacing.xl))
 
+        if (state.islamicReminders) {
+            val verse = remember { Faith.rotating(Faith.URGE, repo.nowMs()) }
+            StarDivider()
+            Spacer(Modifier.height(EscSpacing.m))
+            VerseBlock(verse)
+            Spacer(Modifier.height(EscSpacing.xl))
+        }
+
         if (reasons.isNotEmpty()) {
             ReasonsCard(reasons = reasons, onUsed = onReasonUsed)
             Spacer(Modifier.height(EscSpacing.xl))
@@ -318,6 +358,15 @@ private fun Hub(
         SectionLabel("Pick one")
         Spacer(Modifier.height(EscSpacing.m))
         Column(verticalArrangement = Arrangement.spacedBy(EscSpacing.m)) {
+            if (state.islamicReminders) {
+                ToolCard(
+                    icon = EscIcons.Star,
+                    title = "Remember Allah",
+                    detail = "Seek refuge in Allah, then dhikr with a bead counter. Hearts find rest in His remembrance.",
+                    status = if (dhikrTotal > 0) "$dhikrTotal said" else null,
+                    onClick = { onOpen(UrgeStep.DHIKR, UrgeTool.DHIKR) }
+                )
+            }
             ToolCard(
                 icon = EscIcons.Breath,
                 title = "Breathe for a minute",

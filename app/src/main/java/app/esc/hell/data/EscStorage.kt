@@ -50,6 +50,9 @@ class EscStorage(private val prefs: SharedPreferences) {
     fun getThemePreference(): ThemePreference = ThemePreference.fromName(prefs.getString(KEY_THEME, null))
     fun setThemePreference(pref: ThemePreference) = prefs.edit().putString(KEY_THEME, pref.name).apply()
 
+    fun islamicReminders(): Boolean = prefs.getBoolean(KEY_ISLAMIC, true)
+    fun setIslamicReminders(on: Boolean) = prefs.edit().putBoolean(KEY_ISLAMIC, on).apply()
+
     fun requireDeviceUnlock(): Boolean = prefs.getBoolean(KEY_REQUIRE_DEVICE_UNLOCK, true)
     fun setRequireDeviceUnlock(required: Boolean) = prefs.edit().putBoolean(KEY_REQUIRE_DEVICE_UNLOCK, required).apply()
 
@@ -263,6 +266,7 @@ class EscStorage(private val prefs: SharedPreferences) {
         const val KEY_PROT_ACTIVE = "prot_active"
 
         private const val KEY_THEME = "theme_pref"
+        private const val KEY_ISLAMIC = "islamic_reminders"
         private const val KEY_DAILY_STATS = "daily_stats"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_PROT_ACTIVATED_AT = "prot_activated_at"

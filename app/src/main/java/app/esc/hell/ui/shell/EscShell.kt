@@ -186,7 +186,7 @@ private fun RouteContent(
                 navigator.closeOverlay()
             }
             BackHandler(onBack = done)
-            MilestoneScreen(days = days, onDone = done)
+            MilestoneScreen(days = days, onDone = done, islamic = state.islamicReminders)
         }
 
         RootRoute.MAIN -> Box(Modifier.fillMaxSize()) {

@@ -112,6 +112,7 @@ fun HomeTab(
                 },
                 onOpenCheckIn = onOpenCheckIn
             )
+            if (state.islamicReminders) VerseOfTheDay(todayIso)
             ReasonsCard(p, onEdit = { showWhy = true })
             if (panicLeft <= 0L) HardStopCard(panicRemainingMs = 0L, onClick = { showPanic = true })
             if (p.cleanSinceMs > 0L) {
@@ -127,6 +128,7 @@ fun HomeTab(
             )
             // "Set up protection" above is the one primary action here.
             UrgeButton(onOpenUrge, primary = false)
+            if (state.islamicReminders) VerseOfTheDay(todayIso)
             ReasonsCard(p, onEdit = { showWhy = true })
         }
     }
@@ -159,4 +161,13 @@ private fun UrgeButton(onOpenUrge: () -> Unit, primary: Boolean = true) {
     } else {
         SecondaryButton(text = "I'm having an urge", onClick = onOpenUrge, modifier = modifier, icon = EscIcons.Breath)
     }
+}
+
+/** One verse a day from `Faith`, the same all day. */
+@androidx.compose.runtime.Composable
+private fun VerseOfTheDay(todayIso: String) {
+    val verse = androidx.compose.runtime.remember(todayIso) {
+        app.esc.hell.domain.Faith.verseOfTheDay(java.time.LocalDate.parse(todayIso).toEpochDay())
+    }
+    app.esc.hell.ui.theme.VerseCard(verse, label = "Verse of the day")
 }

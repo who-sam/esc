@@ -398,6 +398,11 @@ class EscRepository private constructor(
         s.copy(onboardingDone = true)
     }
 
+    fun setIslamicReminders(on: Boolean) = mutate { s ->
+        storage.setIslamicReminders(on)
+        s.copy(islamicReminders = on)
+    }
+
     fun setThemePreference(pref: ThemePreference) = mutate { s ->
         storage.setThemePreference(pref)
         s.copy(themePreference = pref)
