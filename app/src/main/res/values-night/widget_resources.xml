@@ -12,4 +12,7 @@
     <color name="widget_button">#EBF2F3EE</color>
     <color name="widget_on_button">#0D0E0D</color>
     <color name="widget_ripple">#330D0E0D</color>
+    <color name="widget_slip">#E3B26F</color>
+    <color name="widget_bead">#1FC2DA84</color>
+    <color name="widget_action_fill">#1FFFFFFF</color>
 </resources>

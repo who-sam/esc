@@ -11,7 +11,7 @@ import app.esc.hell.core.notify.EscNotifications
 import app.esc.hell.core.notify.EscNotifications.ReminderType
 import app.esc.hell.core.notify.ReminderScheduler
 import app.esc.hell.core.platform.escRepository
-import app.esc.hell.core.surface.EscWidgetProvider
+import app.esc.hell.core.surface.EscWidgets
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.ProtectionState
 import app.esc.hell.model.ReminderPrefs
@@ -126,7 +126,7 @@ object EscBackground {
         val p = state.protection
         if (p.isPanicActive()) EscNotifications.showPanicCountdown(context, p.panicUntilMs)
         else EscNotifications.cancelPanicCountdown(context)
-        EscWidgetProvider.updateAll(context, state)
+        EscWidgets.updateAll(context, state)
     }
 
     private fun onChange(context: Context, last: SurfaceKey?, key: SurfaceKey, state: EscUiState) {
@@ -166,6 +166,11 @@ object EscBackground {
         val uri: Uri = Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
+                // The protection widget shows the guard's state, protection on or not.
+                scope.launch {
+                    delay(2_000L)
+                    runCatching { EscWidgets.updateAll(context, context.escRepository().state.value) }
+                }
                 if (!context.escRepository().isProtectionActive()) return
                 scope.launch {
                     // Give the system a moment to bind or unbind the service before looking.

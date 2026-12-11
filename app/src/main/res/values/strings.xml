@@ -16,4 +16,34 @@
     <!-- Picker preview values only; the live widget sets its own text. -->
     <string name="widget_preview_count" translatable="false">12</string>
     <string name="widget_preview_caption">days</string>
+    <string name="widget_verse_label">Verse of the day</string>
+    <string name="widget_verse_desc">A verse from the Qur\'an, new each day.</string>
+    <string name="widget_verse_header">Verse of the day</string>
+    <string name="widget_preview_verse_ar" translatable="false">وَمَن يَتَّقِ ٱللَّهَ يَجْعَل لَّهُۥ مَخْرَجًۭا</string>
+    <string name="widget_preview_verse_en">“And whoever fears Allah - He will make for him a way out.”</string>
+    <string name="widget_preview_verse_cite" translatable="false">At-Talaaq 65:2</string>
+    <string name="widget_dhikr_label">Dhikr counter</string>
+    <string name="widget_dhikr_desc">Count your dhikr right on the home screen.</string>
+    <string name="widget_dhikr_reset">Reset</string>
+    <string name="widget_preview_dhikr_ar" translatable="false">سُبْحَانَ اللَّهِ</string>
+    <string name="widget_preview_dhikr_en">Glory be to Allah.</string>
+    <string name="widget_preview_dhikr_count" translatable="false">12</string>
+    <string name="widget_preview_dhikr_of">of 33</string>
+    <string name="widget_week_label">This week</string>
+    <string name="widget_week_desc">Your streak, the last seven days and your next milestone.</string>
+    <string name="widget_preview_week_caption">days clean · best 30</string>
+    <string name="widget_shield_label">Protection</string>
+    <string name="widget_shield_desc">Whether every protection layer is on.</string>
+    <string name="widget_preview_shield_title">Protected</string>
+    <string name="widget_preview_shield_sub">All 3 layers on</string>
+    <string name="widget_layer_guard">Guard</string>
+    <string name="widget_layer_filter">DNS filter</string>
+    <string name="widget_layer_uninstall">Uninstall lock</string>
+    <string name="widget_on">On</string>
+    <string name="widget_actions_label">Quick actions</string>
+    <string name="widget_actions_desc">Urge help, check-in and protection in one tap.</string>
+    <string name="widget_act_urge">Urge help</string>
+    <string name="widget_act_checkin">Check in</string>
+    <string name="widget_act_shield">Protection</string>
+    <string name="widget_act_home">Open esc</string>
 </resources>
