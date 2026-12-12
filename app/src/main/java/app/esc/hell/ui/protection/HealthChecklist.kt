@@ -1,5 +1,8 @@
 package app.esc.hell.ui.protection
 
+import app.esc.hell.core.link.LockInstaller
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
@@ -60,6 +63,9 @@ internal fun HealthChecklist(
 ) {
     val context = LocalContext.current
     val onFix: (HealthFix) -> Unit = { fix -> if (!context.launchFix(fix)) onInAppFix(fix) }
+    // Installing esc lock reports its progress (and "tap Install again" after Android's permission
+    // screen) on the row that started it.
+    val lockInstall by LockInstaller.status.collectAsState()
 
     Column(modifier.animateContentSize(EscMotion.standardOrSnap())) {
         if (health == null) {
@@ -68,7 +74,11 @@ internal fun HealthChecklist(
             }
             return@Column
         }
-        val problems = health.problems
+        val problems = health.problems.map { check ->
+            val step = lockInstall
+            if (check.fix == HealthFix.INSTALL_LOCK && step != null && step.phase != LockInstaller.Phase.DONE) check.copy(detail = step.text)
+            else check
+        }
         // Not gaps, but worth seeing without opening the folded list.
         val notices = health.checks.filter { it.item in NOTICE_ITEMS && !it.status.isProblem }
         val rest = health.checks.filter { !it.status.isProblem && it !in notices }
