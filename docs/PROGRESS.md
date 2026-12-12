@@ -88,11 +88,12 @@ Device check on 2026-12-10: the release build is installed on the Pixel 10a. Wel
   - (2) Device admin and device owner moved to the companion app **esc lock** (`app.esc.hell.lock`, module `lock/`). esc carries its APK in its assets and installs it from setup or the Protection tab.
 - **Updating from 2.0:** schema 3 keeps 1.x/2.0 data stored in the same keys and formats (protection on, friend code, streak, locks, DNS). It drops only the old focus-era keys, so an update no longer switches protection off.
 
+## 2e. Device owner (2026-12-12)
+esc lock (debug build) is device owner on the Pixel 10a. `pm disable-user` didn't hide accounts on Android 17, so every account was removed, then `dpm set-device-owner` was retried until Android's account check caught up (about a minute). InstaPay starts normally with esc lock as device owner. With protection off, only Android's default profile restrictions are active.
+
 ## 3. Next steps
-1. Device owner, now on esc lock:
-   - Disable WhatsApp for about a minute (`pm disable-user com.whatsapp`, then `pm enable`); its chats aren't touched.
-   - Sign out of Google, run `adb shell dpm set-device-owner app.esc.hell.lock/.LockAdminReceiver`, then sign back in.
-2. Check InstaPay with esc lock as device owner (so far only tested with esc lock as a device admin).
-3. Set a new friend code and turn protection on (the user decides when). Retest the reboot trick.
-4. Merge the branch into `main` once it has been tested on the phone. Send the friend `esc-3.0.0.apk`: it installs over 2.0 and keeps their protection on. After updating, they install esc lock from the Protection tab.
+1. Sign back in to Google, WhatsApp (open it), Messenger, Telegram, Huawei Health, InstaPay, Link to Windows and GitHub.
+2. Set a new friend code and turn protection on (the user decides when). Retest the reboot trick.
+3. Merge the branch into `main`. Send the friend `esc-3.0.0.apk`: it installs over 2.0 and keeps their protection on. After updating, they install esc lock from the Protection tab.
+4. The phone runs debug builds (USB debugging stays on). Moving it to release builds means giving up device owner in esc (protection off), reinstalling both apps, and setting device owner again with no accounts.
 5. Deferred: strings.xml extraction and an Arabic translation.

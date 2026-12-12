@@ -54,6 +54,10 @@ separate app, coming separately; the last combined version is tagged `combined-1
     turns off safe mode, factory reset, USB debugging (release builds only), sideloading, network
     reset and language changes, keeps the clock automatic, keeps esc and esc lock installed, hides
     other browsers and sets the DNS filter itself.
+    Android only accepts a device owner when no accounts are signed in (Settings → Passwords &
+    accounts). On Android 17, switching an app off with `pm disable-user` no longer hides its
+    account, so remove every account first and sign back in afterwards. Right after the last one
+    is removed, `dpm` can still report "already some accounts" for up to a minute; retry.
 - **The off switch**: a 20-character friend code (only its hash is kept), or a 7-day wait that also
   needs 7 days of phone-on time, so moving the clock or switching the phone off doesn't shorten it.
   A finished wait opens the off switch for 48 hours, then the wait starts over.
