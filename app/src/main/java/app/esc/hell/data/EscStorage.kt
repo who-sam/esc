@@ -34,10 +34,17 @@ class EscStorage(private val prefs: SharedPreferences) {
         migrate()
     }
 
-    /** Older schemas are not carried over: esc starts clean on schema [SCHEMA_VERSION]. */
+    /**
+     * Updating from esc 1.x or 2.0 keeps what those versions stored in the same keys and formats
+     * ([CARRIED_KEYS]: protection on, the friend code, the streak, the extra locks, the DNS choice).
+     * Otherwise an update would switch protection off and erase the friend code. Every other old
+     * key (the focus-era PIN, sessions, app locks) is dropped.
+     */
     private fun migrate() {
         if (prefs.getInt(KEY_SCHEMA, 0) >= SCHEMA_VERSION) return
-        prefs.edit().clear().putInt(KEY_SCHEMA, SCHEMA_VERSION).commit()
+        val edit = prefs.edit()
+        prefs.all.keys.filterNot { it in CARRIED_KEYS }.forEach { edit.remove(it) }
+        edit.putInt(KEY_SCHEMA, SCHEMA_VERSION).commit()
     }
 
     fun schemaVersion(): Int = prefs.getInt(KEY_SCHEMA, 0)
@@ -319,5 +326,14 @@ class EscStorage(private val prefs: SharedPreferences) {
         private const val KEY_LIFE_TAMPER = "life_tamper"
         private const val KEY_SCHEMA = "schema_version"
         const val SCHEMA_VERSION = 3
+
+        /** Keys esc 1.x / 2.0 stored with the same meaning and format as now: kept by [migrate]. */
+        private val CARRIED_KEYS = setOf(
+            KEY_THEME, KEY_DAILY_STATS, KEY_ONBOARDING_DONE, KEY_PROT_ACTIVE, KEY_PROT_ACTIVATED_AT,
+            KEY_PROT_CODE_HASH, KEY_PROT_EXIT_REQUESTED_AT, KEY_PROT_CLEAN_SINCE, KEY_PROT_LONGEST_STREAK,
+            KEY_PROT_SLIPS, KEY_PROT_WHY, KEY_PROT_DNS, KEY_PROT_WORDS, KEY_PROT_BLOCK_ALL_BROWSERS,
+            KEY_PROT_BLOCK_APP_STORES, KEY_PROT_BLOCK_SOCIAL, KEY_PENDING_CODE, KEY_CODE_FAILS,
+            KEY_CODE_LOCKED_UNTIL, KEY_HIDDEN_PACKAGES, KEY_REQUIRE_DEVICE_UNLOCK
+        )
     }
 }

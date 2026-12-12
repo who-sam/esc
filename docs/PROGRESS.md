@@ -1,6 +1,6 @@
-# Improvement pass: progress (2026-12-10)
+# Improvement pass: progress (updated 2026-12-12)
 
-Nothing is committed yet. All work below is in the working tree on `main`.
+All work below is committed on the branch `improve/redesign-hardening` (esc 3.0.0, versionCode 6; esc lock 1.0.0).
 
 ## 1. The reboot gap (done)
 
@@ -79,8 +79,20 @@ The final gate passed: debug and release builds, 127 tests, 144 screenshots.
 
 Device check on 2026-12-10: the release build is installed on the Pixel 10a. Welcome, the "why" step and the urge screen work, and there are no esc crashes. Protection is NOT set up yet.
 
+## 2d. After the review (2026-12-11 to 12)
+- **Islamic reminders:** Qur'an verses, dhikr and a faith setting (off by default).
+- **Glass widgets:** six home-screen widgets (status, verse, dhikr counter, this week, protection, quick actions) that act in place without opening esc.
+- **Android 17:** fixed the USB-debugging and app-pause checks.
+- **Banking apps:** InstaPay closes itself when (1) esc wasn't installed by Google Play, or (2) one app is both the accessibility service and a device admin.
+  - (1) Install with `adb install -r -i com.android.vending` (Gradle's install tasks do it).
+  - (2) Device admin and device owner moved to the companion app **esc lock** (`app.esc.hell.lock`, module `lock/`). esc carries its APK in its assets and installs it from setup or the Protection tab.
+- **Updating from 2.0:** schema 3 keeps 1.x/2.0 data stored in the same keys and formats (protection on, friend code, streak, locks, DNS). It drops only the old focus-era keys, so an update no longer switches protection off.
+
 ## 3. Next steps
-1. Walk through the whole setup wizard on the phone (permissions, DNS, friend code) up to the confirm step. Confirming starts protection, so the user decides when.
-2. Commit the work on a branch.
-3. Device owner: disable WhatsApp briefly, sign Google out, run `dpm set-device-owner`, enable WhatsApp, sign Google back in. Then set a new friend code, turn protection on, and retest the reboot trick.
-4. Deferred: strings.xml extraction and an Arabic translation.
+1. Device owner, now on esc lock:
+   - Disable WhatsApp for about a minute (`pm disable-user com.whatsapp`, then `pm enable`); its chats aren't touched.
+   - Sign out of Google, run `adb shell dpm set-device-owner app.esc.hell.lock/.LockAdminReceiver`, then sign back in.
+2. Check InstaPay with esc lock as device owner (so far only tested with esc lock as a device admin).
+3. Set a new friend code and turn protection on (the user decides when). Retest the reboot trick.
+4. Merge the branch into `main` once it has been tested on the phone. Send the friend `esc-3.0.0.apk`: it installs over 2.0 and keeps their protection on. After updating, they install esc lock from the Protection tab.
+5. Deferred: strings.xml extraction and an Arabic translation.

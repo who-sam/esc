@@ -90,12 +90,30 @@ class RepositoryLogicTest {
     // --- Storage ---
 
     @Test
-    fun oldSchemaStartsClean() {
-        prefs.edit().putInt("schema_version", 2).putBoolean("prot_active", true).putString("pin_hash", "x").commit()
+    fun updateFrom20KeepsProtectionAndDropsFocusKeys() {
+        prefs.edit().putInt("schema_version", 2).putBoolean("prot_active", true)
+            .putString("prot_friend_code_hash", "pbkdf2\$40000\$s\$h").putLong("prot_clean_since", 1234L)
+            .putBoolean("prot_block_social_media", true).putString("prot_dns", "CLEANBROWSING")
+            .putString("pin_hash", "x").commit()
         val storage = EscStorage(prefs)
         assertEquals(EscStorage.SCHEMA_VERSION, storage.schemaVersion())
         assertFalse(prefs.contains("pin_hash"))
-        assertFalse(storage.loadProtection().active)
+        val p = storage.loadProtection()
+        assertTrue(p.active)
+        assertTrue(p.hasFriendCode)
+        assertEquals(1234L, p.cleanSinceMs)
+        assertTrue(p.blockSocialMedia)
+        assertEquals(DnsFilter.CLEANBROWSING, p.dnsFilter)
+    }
+
+    @Test
+    fun updateFrom1xWithoutSchemaKeepsProtection() {
+        prefs.edit().putBoolean("prot_active", true).putString("prot_friend_code_hash", "pbkdf2\$40000\$s\$h")
+            .putString("session_json", "x").commit()
+        val storage = EscStorage(prefs)
+        assertFalse(prefs.contains("session_json"))
+        assertTrue(storage.loadProtection().active)
+        assertTrue(storage.loadProtection().hasFriendCode)
     }
 
     @Test
