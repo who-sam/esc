@@ -6,6 +6,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:installLocation="internalOnly">
 
+    <!--
+      Needed to force the family DNS as device owner: setGlobalPrivateDnsModeSpecifiedHost checks
+      that the host answers from the calling app's process, so without INTERNET it always reports
+      PRIVATE_DNS_SET_ERROR_HOST_NOT_SERVING. ACCESS_NETWORK_STATE lets PrivateDnsEnforcer retry
+      when the network comes back. esc lock itself sends nothing.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Browsers to hide are chosen by esc; this only checks the two apps can see each other. -->
     <queries>
         <package android:name="app.esc.hell" />

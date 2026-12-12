@@ -76,7 +76,9 @@ separate app, coming separately; the last combined version is tagged `combined-1
 - **Check-ins and reminders**: an optional morning pledge and evening check-in (mood, urges, a note).
   Reminders and an ongoing status notification are off until you switch them on. The alert when
   protection is paused is always on, backed by a watchdog job.
-- **Privacy**: esc has no internet permission; everything stays on the phone. Opening esc asks for
+- **Privacy**: esc has no internet permission; everything stays on the phone. esc lock has one only
+  because Android checks, from inside the app setting it, that the family DNS server answers
+  before a device owner may force it; esc lock itself sends nothing. Opening esc asks for
   the phone's own unlock (fingerprint, face or screen lock), on by default. Updating esc from a file
   needs the friend code or a one-time code while protection is on.
 - Light and dark themes, TalkBack labels, large-font layouts and reduced motion throughout.
