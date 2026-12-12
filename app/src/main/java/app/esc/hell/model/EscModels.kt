@@ -222,6 +222,8 @@ sealed interface LooseningChange {
     data class ChangeDns(val filter: DnsFilter) : LooseningChange
     /** Switch an extra lock off. */
     data class ExtraLockOff(val lock: ExtraLock) : LooseningChange
+    /** Keep these social platforms open while the social media lock is on. */
+    data class KeepSocialOpen(val platforms: Set<String>) : LooseningChange
 }
 
 /**
@@ -270,6 +272,11 @@ data class ProtectionState(
     val blockAppStores: Boolean = false,
     /** Close social media apps and their sites in Chrome. Same lock rule. */
     val blockSocialMedia: Boolean = false,
+    /**
+     * Social platforms ([app.esc.hell.domain.SocialMedia] ids) the user keeps open while
+     * [blockSocialMedia] is on. Adding one while protection is on is a loosening change (D5).
+     */
+    val socialKeptOpen: Set<String> = emptySet(),
     /** Panic switch: every extra lock counts as on until this wall-clock time. Can only be extended. */
     val panicUntilMs: Long = 0L,
     /** The friend's phone number for "Call my friend" / "Tell my friend", or blank. */
@@ -340,6 +347,9 @@ data class ProtectionState(
     fun effectiveBlockAllBrowsers(now: Long = System.currentTimeMillis()): Boolean = blockAllBrowsers || isPanicActive(now)
     fun effectiveBlockAppStores(now: Long = System.currentTimeMillis()): Boolean = blockAppStores || isPanicActive(now)
     fun effectiveBlockSocialMedia(now: Long = System.currentTimeMillis()): Boolean = blockSocialMedia || isPanicActive(now)
+
+    /** Platforms the guard leaves open right now: none during the hard stop. */
+    fun socialKeptOpenNow(now: Long = System.currentTimeMillis()): Set<String> = if (isPanicActive(now)) emptySet() else socialKeptOpen
 
     fun isLockOn(lock: ExtraLock): Boolean = when (lock) {
         ExtraLock.ALL_BROWSERS -> blockAllBrowsers

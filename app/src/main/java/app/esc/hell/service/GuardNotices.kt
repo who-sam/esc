@@ -19,7 +19,7 @@ internal object GuardNotices {
         if (byPanic) HARD_STOP else "You chose to keep app stores closed while protection is on. Your apps still work."
 
     fun socialText(byPanic: Boolean) =
-        if (byPanic) HARD_STOP else "You chose to keep social media and Telegram closed while protection is on."
+        if (byPanic) HARD_STOP else "It's on the social apps you chose to keep closed while protection is on."
 
     fun browserText(pkg: String, blockAll: Boolean, byPanic: Boolean) = when {
         pkg in LockdownController.HIDDEN_SPACE_APPS ->

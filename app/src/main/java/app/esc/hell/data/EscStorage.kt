@@ -102,6 +102,7 @@ class EscStorage(private val prefs: SharedPreferences) {
             blockAllBrowsers = prefs.getBoolean(KEY_PROT_BLOCK_ALL_BROWSERS, false),
             blockAppStores = prefs.getBoolean(KEY_PROT_BLOCK_APP_STORES, false),
             blockSocialMedia = prefs.getBoolean(KEY_PROT_BLOCK_SOCIAL, false),
+            socialKeptOpen = prefs.getStringSet(KEY_PROT_SOCIAL_OPEN, emptySet())?.toSet() ?: emptySet(),
             panicUntilMs = prefs.getLong(KEY_PROT_PANIC_UNTIL, 0L),
             friendPhone = prefs.getString(KEY_PROT_FRIEND_PHONE, "") ?: "",
             reasons = EscJson.decodeStrings(prefs.getString(KEY_PROT_REASONS, null)),
@@ -130,6 +131,7 @@ class EscStorage(private val prefs: SharedPreferences) {
             .putBoolean(KEY_PROT_BLOCK_ALL_BROWSERS, p.blockAllBrowsers)
             .putBoolean(KEY_PROT_BLOCK_APP_STORES, p.blockAppStores)
             .putBoolean(KEY_PROT_BLOCK_SOCIAL, p.blockSocialMedia)
+            .putStringSet(KEY_PROT_SOCIAL_OPEN, p.socialKeptOpen)
             .putLong(KEY_PROT_PANIC_UNTIL, p.panicUntilMs)
             .putString(KEY_PROT_FRIEND_PHONE, p.friendPhone)
             .putString(KEY_PROT_REASONS, EscJson.encodeStrings(p.reasons))
@@ -289,6 +291,7 @@ class EscStorage(private val prefs: SharedPreferences) {
         private const val KEY_PROT_BLOCK_ALL_BROWSERS = "prot_block_all_browsers"
         private const val KEY_PROT_BLOCK_APP_STORES = "prot_block_app_stores"
         private const val KEY_PROT_BLOCK_SOCIAL = "prot_block_social_media"
+        private const val KEY_PROT_SOCIAL_OPEN = "prot_social_kept_open"
         private const val KEY_PROT_PANIC_UNTIL = "prot_panic_until"
         private const val KEY_PROT_FRIEND_PHONE = "prot_friend_phone"
         private const val KEY_PROT_REASONS = "prot_reasons"

@@ -165,7 +165,7 @@ fun ProtectionTab(
             )
         }
 
-        Section("Extra locks") { ExtraLocksCard(repo, p, now, onNeedsApproval = askApproval) }
+        Section("Extra locks") { ExtraLocksCard(repo, p, now, onNeedsApproval = askApproval, onChooseSocial = { sheet = ProtectionSheet.SocialApps }) }
 
         if (p.pendingLoosening.isNotEmpty()) {
             Section("Waiting 24 hours") { PendingChangesCard(repo, p.pendingLoosening, now) }
@@ -194,6 +194,7 @@ fun ProtectionTab(
     when (val s = sheet) {
         null -> Unit
         ProtectionSheet.Words -> WordsSheet(repo, p, now, onNeedsApproval = askApproval, onDismiss = dismiss)
+        ProtectionSheet.SocialApps -> SocialAppsSheet(repo, p, now, onNeedsApproval = askApproval, onDismiss = dismiss)
         ProtectionSheet.DnsSteps -> DnsStepsSheet(repo, p, health.device, onDismiss = dismiss)
         ProtectionSheet.DeviceOwner -> DeviceOwnerSheet(p, health, onDismiss = dismiss)
         ProtectionSheet.BankingApps -> BankingAppsSheet(p, health, onDismiss = dismiss)

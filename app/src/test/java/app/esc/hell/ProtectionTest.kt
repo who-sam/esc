@@ -192,6 +192,21 @@ class ProtectionTest {
     }
 
     @Test
+    fun socialPlatformsKeptOpenAreSkipped() {
+        assertEquals(SocialMedia.IDS.size, SocialMedia.PLATFORMS.size)
+        assertEquals("reddit", SocialMedia.platformOf("ml.docilealligator.infinityforreddit")?.id)
+        assertFalse(SocialMedia.isApp("com.reddit.frontpage", keptOpen = setOf("reddit")))
+        assertTrue(SocialMedia.isApp("com.instagram.android", keptOpen = setOf("reddit")))
+        assertNull(SocialMedia.siteIn("https://old.reddit.com/r/all", keptOpen = setOf("reddit")))
+        assertEquals("t.me", SocialMedia.siteIn("t.me/somechannel", keptOpen = setOf("reddit")))
+        // Instagram and Threads are separate choices.
+        assertNull(SocialMedia.siteIn("instagram.com", keptOpen = setOf("instagram")))
+        assertEquals("threads.net", SocialMedia.siteIn("threads.net", keptOpen = setOf("instagram")))
+        assertEquals("X (Twitter) and Reddit", SocialMedia.names(setOf("reddit", "x")))
+        assertEquals("X (Twitter), Instagram, Threads and 1 more", SocialMedia.names(setOf("x", "instagram", "threads", "reddit")))
+    }
+
+    @Test
     fun socialMediaAppsAndSites() {
         assertTrue(SocialMedia.isApp("com.instagram.android"))
         assertTrue(SocialMedia.isApp("com.zhiliaoapp.musically"))

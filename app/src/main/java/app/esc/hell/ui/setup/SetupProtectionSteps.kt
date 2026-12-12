@@ -12,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.esc.hell.ui.protection.SocialAppsSheet
+import app.esc.hell.ui.protection.SocialChoiceRow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -147,6 +150,7 @@ private fun ExtraLock.rowTitle(): String = when (this) {
 @Composable
 internal fun LocksStep(env: SetupEnv) {
     val p = env.state.protection
+    var choosingSocial by rememberSaveable { mutableStateOf(false) }
     EscCard(contentPadding = PaddingValues(horizontal = EscSpacing.card, vertical = EscSpacing.xs)) {
         ExtraLock.entries.forEachIndexed { i, lock ->
             if (i > 0) Hairline()
@@ -156,7 +160,15 @@ internal fun LocksStep(env: SetupEnv) {
                 checked = p.isLockOn(lock),
                 onCheckedChange = { on -> env.write { changeExtraLock(lock, on) } }
             )
+            if (lock == ExtraLock.SOCIAL_MEDIA) {
+                Hairline()
+                SocialChoiceRow(p, onClick = { choosingSocial = true })
+            }
         }
+    }
+    if (choosingSocial) {
+        // Protection isn't on yet during setup, so every choice applies at once.
+        SocialAppsSheet(env.repo, p, System.currentTimeMillis(), onNeedsApproval = {}, onDismiss = { choosingSocial = false })
     }
     Spacer(Modifier.height(EscSpacing.l))
     Banner(

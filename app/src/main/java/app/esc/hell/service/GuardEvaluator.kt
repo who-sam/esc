@@ -90,7 +90,7 @@ internal class GuardEvaluator(
         TamperGuardDetector.isMonitoredPackage(p) || p == LockdownController.CHROME || p == LockdownController.GOOGLE_APP ||
             LockdownController.isOtherBrowser(p, host.browserPackages(), ownPackage) ||
             (prot.effectiveBlockAppStores(now) && LockdownController.isAppStore(p)) ||
-            (prot.effectiveBlockSocialMedia(now) && SocialMedia.isApp(p))
+            (prot.effectiveBlockSocialMedia(now) && SocialMedia.isApp(p, prot.socialKeptOpenNow(now)))
     }
 
     // --- 1. System UI / framework dialogs ---------------------------------------------------------
@@ -170,7 +170,7 @@ internal class GuardEvaluator(
             closeApp(Category.STORE, store, GuardNotices.offTitle(host.appLabel(store)), GuardNotices.storeText(panic && !prot.blockAppStores))
             return true
         }
-        pkgs.firstOrNull { prot.effectiveBlockSocialMedia(now) && SocialMedia.isApp(it) }?.let { social ->
+        pkgs.firstOrNull { prot.effectiveBlockSocialMedia(now) && SocialMedia.isApp(it, prot.socialKeptOpenNow(now)) }?.let { social ->
             closeApp(Category.SOCIAL, social, GuardNotices.offTitle(host.appLabel(social)), GuardNotices.socialText(panic && !prot.blockSocialMedia))
             return true
         }
@@ -221,7 +221,7 @@ internal class GuardEvaluator(
                 root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && it.viewIdResourceName != URL_BAR_ID }
             }.getOrNull()
 
-            val socialSite = if (prot.effectiveBlockSocialMedia(now)) SocialMedia.siteIn(barText) else null
+            val socialSite = if (prot.effectiveBlockSocialMedia(now)) SocialMedia.siteIn(barText, prot.socialKeptOpenNow(now)) else null
             if (socialSite != null) {
                 if (bar != null && bar.isFocused && bar.isEditable) clearText(bar)
                 act(Category.SOCIAL, MultiWindowDetector.actionFor(w.snapshot, screen.snapshots, GuardAction.BACK))
@@ -300,7 +300,7 @@ internal class GuardEvaluator(
             val scan = w.scan(maxNodes = 150)
             if (!scan.hasWebView) continue
             val blocked = ContentFilter.checkInAppPage(scan.texts, prot.customWords)
-            val socialSite = if (blocked == null && social) scan.texts.firstNotNullOfOrNull { t -> t.takeIf { it.length <= 300 }?.let(SocialMedia::siteIn) } else null
+            val socialSite = if (blocked == null && social) scan.texts.firstNotNullOfOrNull { t -> t.takeIf { it.length <= 300 }?.let { SocialMedia.siteIn(it, prot.socialKeptOpenNow(now)) } } else null
             if (blocked == null && socialSite == null) continue
             act(Category.CONTENT, MultiWindowDetector.actionFor(w.snapshot, screen.snapshots, GuardAction.BACK))
             if (shouldReport(Category.CONTENT)) {

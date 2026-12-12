@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.esc.hell.data.ChangeResult
 import app.esc.hell.data.EscRepository
+import app.esc.hell.domain.SocialMedia
 import app.esc.hell.model.ExtraLock
 import app.esc.hell.model.LooseningChange
 import app.esc.hell.model.ProtectionState
@@ -18,6 +19,9 @@ import app.esc.hell.ui.theme.EscIcons
 import app.esc.hell.ui.theme.EscSpacing
 import app.esc.hell.ui.theme.EscSwitchRow
 import app.esc.hell.ui.theme.Hairline
+import app.esc.hell.ui.theme.EscTheme
+import app.esc.hell.ui.theme.ListRow
+import androidx.compose.material3.Icon
 import app.esc.hell.util.formatTime
 import kotlinx.coroutines.launch
 
@@ -31,7 +35,8 @@ internal fun ExtraLocksCard(
     repo: EscRepository,
     p: ProtectionState,
     now: Long,
-    onNeedsApproval: (LooseningChange) -> Unit
+    onNeedsApproval: (LooseningChange) -> Unit,
+    onChooseSocial: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var confirming by rememberSaveable { mutableStateOf<ExtraLock?>(null) }
@@ -69,6 +74,10 @@ internal fun ExtraLocksCard(
                     }
                 }
             )
+            if (lock == ExtraLock.SOCIAL_MEDIA) {
+                Hairline()
+                SocialChoiceRow(p, onChooseSocial)
+            }
         }
     }
 
@@ -91,6 +100,18 @@ internal fun ExtraLocksCard(
     }
 }
 
+/** "Choose apps" under the social media switch, with what is kept open. Shared with setup. */
+@Composable
+internal fun SocialChoiceRow(p: ProtectionState, onClick: () -> Unit) {
+    ListRow(
+        title = "Choose apps",
+        subtitle = if (p.socialKeptOpen.isEmpty()) "All ${SocialMedia.PLATFORMS.size} closed"
+        else "Keeping ${SocialMedia.names(p.socialKeptOpen)} open",
+        onClick = onClick,
+        trailing = { Icon(EscIcons.ChevronRight, contentDescription = null, tint = EscTheme.colors.inkMuted) }
+    )
+}
+
 private fun ExtraLock.subtitle(on: Boolean): String = when (this) {
     ExtraLock.ALL_BROWSERS -> if (on) "On. Chrome and the Google app close too." else "Close Chrome and the Google app too, so no browser opens at all."
     ExtraLock.APP_STORES -> if (on) "On. Google Play, other stores and app installs." else "Google Play and other stores, and installing downloaded apps."
@@ -111,5 +132,6 @@ private fun ExtraLock.confirmText(): String = when (this) {
             "but purchases inside apps may not open. esc itself can still be updated from Settings."
     ExtraLock.SOCIAL_MEDIA ->
         "X, Instagram, Threads, TikTok, Snapchat, Facebook, Reddit, Tumblr, Pinterest, Twitch, Telegram and similar apps close on sight, " +
-            "and their sites are blocked in Chrome. Telegram goes too, chats included. WhatsApp, Messenger and Discord stay open."
+            "and their sites are blocked in Chrome. Telegram goes too, chats included. WhatsApp, Messenger and Discord stay open. " +
+            "Under \"Choose apps\" you can keep some open."
 }

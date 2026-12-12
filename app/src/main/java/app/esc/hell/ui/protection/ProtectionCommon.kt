@@ -20,6 +20,7 @@ import app.esc.hell.data.EscRepository
 import app.esc.hell.data.PinCheck
 import app.esc.hell.domain.HealthStatus
 import app.esc.hell.domain.HealthVerdict
+import app.esc.hell.domain.SocialMedia
 import app.esc.hell.model.DnsFilter
 import app.esc.hell.model.ExtraLock
 import app.esc.hell.model.LooseningChange
@@ -80,6 +81,7 @@ internal fun LooseningChange.describe(): String = when (this) {
     is LooseningChange.RemoveWords ->
         if (words.size == 1) "Remove “${words.first()}”" else "Remove ${words.size} words"
     is LooseningChange.ChangeDns -> "Switch the DNS filter to ${filter.title}"
+    is LooseningChange.KeepSocialOpen -> "Keep ${SocialMedia.names(platforms)} open"
     is LooseningChange.ExtraLockOff -> "Stop " + lock.rowTitle.replaceFirstChar { it.lowercase() }.replace("close", "closing")
 }
 
@@ -87,6 +89,7 @@ internal fun LooseningChange.describe(): String = when (this) {
 internal fun EscRepository.applyChange(change: LooseningChange): ChangeResult = when (change) {
     is LooseningChange.ChangeDns -> changeDnsFilter(change.filter)
     is LooseningChange.ExtraLockOff -> changeExtraLock(change.lock, on = false)
+    is LooseningChange.KeepSocialOpen -> changeSocialKeptOpen(state.value.protection.socialKeptOpen + change.platforms)
     is LooseningChange.RemoveWords -> changeCustomWords(state.value.protection.customWords - change.words)
 }
 
@@ -105,6 +108,7 @@ internal val ExtraLock.rowTitle: String
 /** The one sheet the Protection tab shows at a time. Survives rotation and process death. */
 internal sealed interface ProtectionSheet {
     data object Words : ProtectionSheet
+    data object SocialApps : ProtectionSheet
     data object DnsSteps : ProtectionSheet
     data object DeviceOwner : ProtectionSheet
     data object BankingApps : ProtectionSheet
@@ -118,7 +122,7 @@ internal sealed interface ProtectionSheet {
     data class Loosen(val change: LooseningChange?) : ProtectionSheet
 
     companion object {
-        private val simple = listOf(Words, DnsSteps, DeviceOwner, Exit, ReplaceCode, OneTimeCodes, Panic, HowItWorks)
+        private val simple = listOf(Words, SocialApps, DnsSteps, DeviceOwner, Exit, ReplaceCode, OneTimeCodes, Panic, HowItWorks)
 
         private fun encode(sheet: ProtectionSheet?): String = when (sheet) {
             null -> ""
@@ -126,6 +130,7 @@ internal sealed interface ProtectionSheet {
                 null -> "loosen"
                 is LooseningChange.ChangeDns -> "loosen:dns:${c.filter.name}"
                 is LooseningChange.ExtraLockOff -> "loosen:lock:${c.lock.name}"
+                is LooseningChange.KeepSocialOpen -> "loosen:social:" + c.platforms.joinToString("\n")
                 is LooseningChange.RemoveWords -> "loosen:words:" + c.words.joinToString("\n")
             }
             else -> sheet.toString()
@@ -138,6 +143,7 @@ internal sealed interface ProtectionSheet {
             val change: LooseningChange? = when (parts.getOrNull(1)) {
                 "dns" -> LooseningChange.ChangeDns(DnsFilter.fromName(parts.getOrNull(2)))
                 "lock" -> ExtraLock.fromName(parts.getOrNull(2))?.let { LooseningChange.ExtraLockOff(it) }
+                "social" -> LooseningChange.KeepSocialOpen(parts.getOrNull(2).orEmpty().split('\n').filter { it.isNotBlank() }.toSet())
                 "words" -> LooseningChange.RemoveWords(parts.getOrNull(2).orEmpty().split('\n').filter { it.isNotBlank() }.toSet())
                 else -> null
             }

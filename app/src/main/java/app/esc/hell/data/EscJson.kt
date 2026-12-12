@@ -142,6 +142,7 @@ internal object EscJson {
                     is LooseningChange.RemoveWords -> put("type", "words").put("words", JSONArray(c.words.toList()))
                     is LooseningChange.ChangeDns -> put("type", "dns").put("dns", c.filter.name)
                     is LooseningChange.ExtraLockOff -> put("type", "lock").put("lock", c.lock.name)
+                    is LooseningChange.KeepSocialOpen -> put("type", "social").put("platforms", JSONArray(c.platforms.toList()))
                 }
             }
     }
@@ -154,6 +155,10 @@ internal object EscJson {
             }
             "dns" -> DnsFilter.entries.firstOrNull { it.name == o.optString("dns") }?.let { LooseningChange.ChangeDns(it) }
             "lock" -> ExtraLock.fromName(o.optString("lock"))?.let { LooseningChange.ExtraLockOff(it) }
+            "social" -> {
+                val arr = o.optJSONArray("platforms")
+                LooseningChange.KeepSocialOpen((0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it) }.toSet())
+            }
             else -> null
         }
         change?.let {

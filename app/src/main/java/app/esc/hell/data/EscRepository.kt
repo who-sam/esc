@@ -2,6 +2,7 @@ package app.esc.hell.data
 
 import android.content.Context
 import app.esc.hell.core.crypto.SecurityUtils
+import app.esc.hell.domain.SocialMedia
 import app.esc.hell.model.DnsFilter
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.ExtraLock
@@ -243,6 +244,21 @@ class EscRepository private constructor(
     }
 
     /**
+     * Sets which social platforms stay open while the social media lock is on. Closing more is
+     * always instant; keeping one more open is loosening while protection and the lock are on.
+     * Unknown ids are dropped.
+     */
+    fun changeSocialKeptOpen(keptOpen: Set<String>, authorized: Boolean = false): ChangeResult {
+        val p = _state.value.protection
+        val clean = keptOpen.filter { it in SocialMedia.IDS }.toSet()
+        if (clean == p.socialKeptOpen) return ChangeResult.Applied
+        val loosens = !p.socialKeptOpen.containsAll(clean)
+        if (loosens && p.active && p.blockSocialMedia && !authorized && !p.isLooseningAllowed(now())) return ChangeResult.NeedsApproval
+        updateProtection { it.copy(socialKeptOpen = clean) }
+        return ChangeResult.Applied
+    }
+
+    /**
      * Queues a loosening change that applies by itself after 24 hours of wall-clock and phone-on
      * time. With protection off (or an open loose window) it applies at once. A request for the
      * same thing replaces the earlier one without resetting its timer.
@@ -283,6 +299,7 @@ class EscRepository private constructor(
     private fun applyLoosening(change: LooseningChange, authorized: Boolean): ChangeResult = when (change) {
         is LooseningChange.ChangeDns -> changeDnsFilter(change.filter, authorized)
         is LooseningChange.ExtraLockOff -> changeExtraLock(change.lock, on = false, authorized = authorized)
+        is LooseningChange.KeepSocialOpen -> changeSocialKeptOpen(_state.value.protection.socialKeptOpen + change.platforms, authorized)
         is LooseningChange.RemoveWords ->
             changeCustomWords(_state.value.protection.customWords - cleanWords(change.words), authorized)
     }
@@ -290,6 +307,7 @@ class EscRepository private constructor(
     private fun LooseningChange.sameTargetAs(other: LooseningChange): Boolean = when (this) {
         is LooseningChange.ChangeDns -> other is LooseningChange.ChangeDns
         is LooseningChange.ExtraLockOff -> other is LooseningChange.ExtraLockOff && other.lock == lock
+        is LooseningChange.KeepSocialOpen -> other is LooseningChange.KeepSocialOpen && other.platforms == platforms
         is LooseningChange.RemoveWords -> other is LooseningChange.RemoveWords && other.words == words
     }
 

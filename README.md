@@ -33,7 +33,9 @@ separate app, coming separately; the last combined version is tagged `combined-1
   - Extra locks, optional: close every browser (Chrome and the Google app too), close app stores
     (Google Play, other stores and the "install this app?" prompt), and close social media (X,
     Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and similar apps, plus their sites in
-    Chrome; WhatsApp, Messenger and Discord stay open).
+    Chrome; WhatsApp, Messenger and Discord stay open). Under "Choose apps" each platform (app and
+    sites together) can be kept open; keeping one open while protection is on needs the friend code,
+    a one-time code or a 24-hour wait, and the hard stop closes them all anyway.
   - **Hard stop**: every extra lock on for 1, 3, 12 or 24 hours. It can only be extended, never ended
     early, not even with the friend code.
   - **Loosening takes a pause**: removing blocked words, changing the DNS provider or switching an

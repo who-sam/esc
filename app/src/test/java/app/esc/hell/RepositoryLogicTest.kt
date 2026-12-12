@@ -395,6 +395,36 @@ class RepositoryLogicTest {
     }
 
     @Test
+    fun socialChoiceKeepingOpenIsLooseningClosingIsInstant() {
+        val (repo, _) = activeRepo()
+        lastRepo = repo
+        // Lock off: the choice doesn't loosen anything yet.
+        assertEquals(ChangeResult.Applied, repo.changeSocialKeptOpen(setOf("telegram", "nonsense")))
+        assertEquals(setOf("telegram"), p.socialKeptOpen)
+        assertEquals(ChangeResult.Applied, repo.changeExtraLock(ExtraLock.SOCIAL_MEDIA, true))
+        // Lock on: closing more is instant, keeping more open needs approval.
+        assertEquals(ChangeResult.Applied, repo.changeSocialKeptOpen(emptySet()))
+        assertEquals(ChangeResult.NeedsApproval, repo.changeSocialKeptOpen(setOf("reddit")))
+        assertTrue(p.socialKeptOpen.isEmpty())
+
+        val change = LooseningChange.KeepSocialOpen(setOf("reddit"))
+        assertEquals(ChangeResult.Scheduled(clock.now + DAY), repo.requestLoosening(change, clock.now))
+        assertEquals(change, EscStorage(prefs).loadProtection().pendingLoosening.single().change)
+        clock.advance(DAY)
+        repo.tickMonotonic(clock.now)
+        assertEquals(setOf("reddit"), p.socialKeptOpen)
+
+        // The hard stop closes every platform, kept-open ones too.
+        assertTrue(p.socialKeptOpenNow(clock.now).contains("reddit"))
+        assertTrue(p.copy(panicUntilMs = clock.now + DAY).socialKeptOpenNow(clock.now).isEmpty())
+
+        // The friend's approval applies at once.
+        assertEquals(ChangeResult.Applied, repo.changeSocialKeptOpen(setOf("reddit", "x"), authorized = true))
+        // And the choice survives a restart.
+        assertEquals(setOf("reddit", "x"), EscStorage(prefs).loadProtection().socialKeptOpen)
+    }
+
+    @Test
     fun everythingIsFreeWhileProtectionIsOff() {
         val repo = newRepo()
         lastRepo = repo

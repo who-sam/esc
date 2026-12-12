@@ -20,6 +20,7 @@ import app.esc.hell.data.ActivationBlocker
 import app.esc.hell.data.EscRepository
 import app.esc.hell.domain.HealthFix
 import app.esc.hell.model.EscUiState
+import app.esc.hell.domain.SocialMedia
 import app.esc.hell.model.ExtraLock
 import app.esc.hell.ui.theme.Banner
 import app.esc.hell.ui.theme.BannerTone
@@ -85,7 +86,12 @@ internal fun ConfirmStep(env: SetupEnv, blocker: ActivationBlocker?) {
         }
         val locks = ExtraLock.entries.filter { p.isLockOn(it) }
         if (locks.isNotEmpty()) {
-            TickLine("Extra locks: ${locks.joinToString(", ") { it.title.lowercase() }}.")
+            val names = locks.joinToString(", ") { lock ->
+                val open = p.socialKeptOpen
+                if (lock == ExtraLock.SOCIAL_MEDIA && open.isNotEmpty()) "social media (keeping ${SocialMedia.names(open)} open)"
+                else lock.title.lowercase()
+            }
+            TickLine("Extra locks: $names.")
         }
         TickLine(
             if (p.oneTimeCodesLeft > 0) "Your friend holds the code, plus ${p.oneTimeCodesLeft} one-time codes."
