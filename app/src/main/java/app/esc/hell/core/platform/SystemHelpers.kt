@@ -23,7 +23,7 @@ import android.provider.Settings
 import app.esc.hell.EscApplication
 import app.esc.hell.core.notify.EscNotifications
 import app.esc.hell.core.policy.LockdownController
-import app.esc.hell.core.receiver.EscDeviceAdminReceiver
+import app.esc.hell.core.link.LockLink
 import app.esc.hell.data.EscRepository
 import app.esc.hell.domain.NetworkRules
 import app.esc.hell.service.EscAccessibilityService
@@ -77,33 +77,15 @@ fun Context.openAccessibilitySettings() {
     }
 }
 
-fun Context.isDeviceAdminActive(): Boolean {
-    val dpm = getSystemService(DevicePolicyManager::class.java) ?: return false
-    val component = ComponentName(this, EscDeviceAdminReceiver::class.java)
-    return dpm.isAdminActive(component)
-}
+/** esc lock's device admin ("uninstall protection") is active. esc itself is never an admin: see LockProtocol. */
+fun Context.isDeviceAdminActive(): Boolean = LockLink.isAdminActive(this)
 
-fun Context.requestDeviceAdminIntent(): Intent {
-    val component = ComponentName(this, EscDeviceAdminReceiver::class.java)
-    return Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-        putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, component)
-        putExtra(
-            DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-            "Keeps esc from being uninstalled while protection is on."
-        )
-    }
-}
+/** Android's screen to switch esc lock's device admin on. Needs esc lock installed ([LockLink.isInstalled]). */
+fun Context.requestDeviceAdminIntent(): Intent =
+    LockLink.activateIntent("Keeps esc lock installed while protection is on, and locks the screen if someone tries to remove it.")
 
-fun Context.removeDeviceAdmin() {
-    try {
-        val dpm = getSystemService(DevicePolicyManager::class.java) ?: return
-        val component = ComponentName(this, EscDeviceAdminReceiver::class.java)
-        if (dpm.isAdminActive(component)) {
-            dpm.removeActiveAdmin(component)
-        }
-    } catch (_: Exception) {
-    }
-}
+/** Switches esc lock's device admin off (esc lock refuses while protection is on). Crosses into esc lock: off the main thread. */
+fun Context.removeDeviceAdmin(): Boolean = LockLink.removeAdmin(this)
 
 fun Context.isIgnoringBatteryOptimizations(): Boolean {
     val pm = getSystemService(PowerManager::class.java) ?: return false
@@ -159,23 +141,12 @@ fun Context.vibrateShort(durationMs: Long = 35L) {
 
 // --- Health probes (see DeviceHealthProbe). Each one is cheap but may cross a binder: call off the main thread. ---
 
-/** True when the admin is active and was granted force-lock (admins activated before it was added lack it). */
-fun Context.hasForceLockPolicy(): Boolean = runCatching {
-    val dpm = getSystemService(DevicePolicyManager::class.java) ?: return false
-    val component = ComponentName(this, EscDeviceAdminReceiver::class.java)
-    dpm.isAdminActive(component) && dpm.hasGrantedPolicy(component, DeviceAdminInfo.USES_POLICY_FORCE_LOCK)
-}.getOrDefault(false)
-
 /**
  * Re-runs the device-admin prompt so Android grants policies added since activation (force-lock).
  * No deactivation is needed; the system shows its admin dialog again.
  */
-fun Context.requestForceLockRegrantIntent(): Intent = requestDeviceAdminIntent().apply {
-    putExtra(
-        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-        "Lets esc lock the screen when someone tries to switch its uninstall lock off."
-    )
-}
+fun Context.requestForceLockRegrantIntent(): Intent =
+    LockLink.activateIntent("Lets esc lock lock the screen when someone tries to switch it off.")
 
 /** USB debugging is on. */
 fun Context.isAdbEnabled(): Boolean {
@@ -271,7 +242,6 @@ fun Context.isStoreInstalled(): Boolean? = runCatching {
 
 fun Context.isHibernationExempt(): Boolean? =
     if (Build.VERSION.SDK_INT < 30) null
-    else if (isDeviceAdminActive()) true
     else runCatching { packageManager.isAutoRevokeWhitelisted }.getOrNull()
 
 /**

@@ -164,7 +164,7 @@ private fun layers(p: ProtectionState, health: ProtectionHealth?, now: Long): Li
             locks.first, locks.second
         ),
         Layer(
-            "Uninstall protection", "Keeps esc from being uninstalled while protection is on.",
+            "Uninstall protection", "esc lock, a small companion app, can't be removed while protection is on and locks the screen if esc is. It is a separate app so banking apps keep working.",
             "stop safe mode started with the hardware keys. Full lockdown closes that.",
             fromCheck(HealthItem.UNINSTALL_PROTECTION).first, fromCheck(HealthItem.UNINSTALL_PROTECTION).second
         ),

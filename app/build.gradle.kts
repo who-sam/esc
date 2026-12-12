@@ -23,6 +23,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    sourceSets["main"].java.srcDir(rootProject.file("shared/link"))
+
     // Release key lives next to the project, outside version control (keystore.properties + release.jks).
     // Keep a backup: without it, installed copies can never be updated.
     val keyProps = Properties().apply {
@@ -117,4 +119,35 @@ dependencies {
 val wantsScreenshots = gradle.startParameter.taskNames.any { it.contains("Roborazzi", ignoreCase = true) }
 tasks.withType<Test>().configureEach {
     if (!wantsScreenshots) exclude("**/screenshots/**")
+}
+
+// esc carries esc lock (the device admin, a separate app: see shared/link/.../LockProtocol.kt) in
+// its assets, built with the same build type, so setup can install it with one tap.
+abstract class CopyLockApk : DefaultTask() {
+    @get:InputFiles
+    abstract val apks: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        val apk = apks.asFileTree.matching { include("*.apk") }.singleFile
+        apk.copyTo(File(out, "esc-lock.apk"), overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val type = variant.buildType ?: return@onVariants
+        val cap = type.replaceFirstChar { it.uppercase() }
+        val copyLock = tasks.register<CopyLockApk>("copyLockApk$cap") {
+            dependsOn(":lock:assemble$cap")
+            apks.from(project(":lock").layout.buildDirectory.dir("outputs/apk/$type"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLock, CopyLockApk::outputDir)
+    }
 }

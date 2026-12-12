@@ -75,7 +75,7 @@ internal fun DeviceOwnerSheet(
     EscBottomSheet(
         onDismiss = onDismiss,
         title = "Full lockdown",
-        subtitle = "An optional upgrade. esc becomes the phone's device owner, which closes the last ways around it."
+        subtitle = "An optional upgrade. esc lock becomes the phone's device owner, which closes the last ways around it and keeps esc itself installed."
     ) {
         AnimatedContent(
             targetState = owner,
@@ -97,7 +97,7 @@ internal fun DeviceOwnerSheet(
     if (confirmGiveUp) {
         EscConfirmDialog(
             title = "Give up full lockdown?",
-            text = "esc stops being the device owner. Setting full lockdown up again means signing out of every account " +
+            text = "esc lock stops being the device owner. Setting full lockdown up again means signing out of every account " +
                 "and running the computer steps. Do this only if you are uninstalling esc.",
             confirmLabel = "Give it up",
             destructive = true,
@@ -119,7 +119,7 @@ private fun OwnerOn(p: ProtectionState) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         StatusDot(StatusTone.OK, size = 56.dp)
         Spacer(Modifier.height(EscSpacing.m))
-        Text("esc is the device owner", style = EscType.title, color = c.ink, textAlign = TextAlign.Center)
+        Text("esc lock is the device owner", style = EscType.title, color = c.ink, textAlign = TextAlign.Center)
         Spacer(Modifier.height(EscSpacing.l))
         BulletList(
             listOf(
@@ -166,6 +166,7 @@ private fun OwnerSteps() {
         )
         Spacer(Modifier.height(EscSpacing.l))
         listOf(
+            "Turn uninstall protection on first: that installs esc lock, which becomes the device owner.",
             "On a computer, install Android platform-tools (adb). Connect the phone with USB debugging on.",
             "On the phone, open Settings › Passwords & accounts and remove every account. Remove a private space too, if you have one.",
             "Run the command below. It should say \"Success\".",

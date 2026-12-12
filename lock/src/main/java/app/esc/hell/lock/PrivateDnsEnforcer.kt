@@ -1,4 +1,4 @@
-package app.esc.hell.core.policy
+package app.esc.hell.lock
 
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -10,14 +10,11 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** What happened the last time esc, as device owner, set the forced Private DNS host. */
+/** What happened the last time esc lock, as device owner, set the forced Private DNS host. */
 enum class DnsApplyStatus {
     /** The host is set and Android accepted it. */
     APPLIED,
@@ -47,10 +44,10 @@ data class DnsApplyResult(val host: String, val status: DnsApplyStatus, val atMs
 @RequiresApi(29)
 internal class PrivateDnsEnforcer(private val io: ScheduledExecutorService) {
 
-    private val _lastResult = MutableStateFlow<DnsApplyResult?>(null)
-
     /** Last result in this process; null before the first attempt and after [release]. */
-    val lastResult: StateFlow<DnsApplyResult?> = _lastResult.asStateFlow()
+    @Volatile
+    var lastResult: DnsApplyResult? = null
+        private set
 
     private var pendingHost: String? = null
     private var retryFuture: ScheduledFuture<*>? = null
@@ -73,7 +70,7 @@ internal class PrivateDnsEnforcer(private val io: ScheduledExecutorService) {
         failures = 0
         cancelRetry()
         unregister(app)
-        _lastResult.value = null
+        lastResult = null
         runCatching { dpm.setGlobalPrivateDnsModeOpportunistic(admin) }
             .onFailure { Log.w(TAG, "Private DNS release", it) }
     }
@@ -92,7 +89,7 @@ internal class PrivateDnsEnforcer(private val io: ScheduledExecutorService) {
             DnsApplyStatus.FAILED
         }
         Log.i(TAG, "Private DNS not set ($status, code $code); will retry")
-        _lastResult.value = DnsApplyResult(host, status, System.currentTimeMillis())
+        lastResult = DnsApplyResult(host, status, System.currentTimeMillis())
         failures++
         register(app)
         scheduleRetry(app, backoffMs(failures))
@@ -102,15 +99,15 @@ internal class PrivateDnsEnforcer(private val io: ScheduledExecutorService) {
         failures = 0
         cancelRetry()
         unregister(app)
-        _lastResult.value = DnsApplyResult(host, DnsApplyStatus.APPLIED, System.currentTimeMillis())
+        lastResult = DnsApplyResult(host, DnsApplyStatus.APPLIED, System.currentTimeMillis())
     }
 
     private fun retry(app: Context) {
         val host = pendingHost ?: return
-        if (lastResult.value?.applied == true && isAlreadySet(app, host)) return
-        if (!LockdownController.isDeviceOwner(app)) return
+        if (lastResult?.applied == true && isAlreadySet(app, host)) return
+        if (!LockPolicy.isDeviceOwner(app)) return
         val dpm = app.getSystemService(DevicePolicyManager::class.java) ?: return
-        attempt(app, dpm, LockdownController.admin(app), host)
+        attempt(app, dpm, LockAdminReceiver.component(app), host)
     }
 
     private fun scheduleRetry(app: Context, delayMs: Long) {

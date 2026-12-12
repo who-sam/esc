@@ -7,6 +7,9 @@ import android.content.IntentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import app.esc.hell.core.link.LockInstaller
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -86,8 +89,11 @@ fun rememberDeviceHealth(resumeTick: Int, protection: ProtectionState): DeviceHe
         onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
     }
 
+    // esc lock finishing its install changes several rows.
+    val lockInstall by LockInstaller.status.collectAsState()
+
     // Only fields the probe reads: other protection changes (streak, logs) don't trigger work.
-    LaunchedEffect(resumeTick, screenOnTick, holder.refreshRequests, protection.blockAllBrowsers, protection.active) {
+    LaunchedEffect(resumeTick, screenOnTick, holder.refreshRequests, protection.blockAllBrowsers, protection.active, lockInstall?.phase) {
         holder.device = withContext(Dispatchers.IO) { DeviceHealthProbe.probe(context, protection) }
     }
     return holder

@@ -42,6 +42,8 @@ enum class HealthStatus(val word: String) {
 enum class HealthFix(val label: String) {
     GUARD_SETTINGS("Open Accessibility"),
     UNINSTALL_PROTECTION("Turn on"),
+    /** In-app: installs esc lock from the copy esc carries. */
+    INSTALL_LOCK("Install"),
     FORCE_LOCK_REGRANT("Allow"),
     SCREEN_LOCK("Set a screen lock"),
     /** In-app: the Private DNS steps with copy-hostname. */
@@ -126,14 +128,31 @@ data class ProtectionHealth(val checks: List<HealthCheck>, val verdict: HealthVe
                 else HealthCheck(HealthItem.GUARD, HealthStatus.FAIL, "Guard", "Off. Turn esc back on in Accessibility settings.", HealthFix.GUARD_SETTINGS)
             )
             add(
-                if (h.adminOn) HealthCheck(HealthItem.UNINSTALL_PROTECTION, HealthStatus.OK, "Uninstall protection", "On. esc can't be uninstalled while protection is on.")
-                else HealthCheck(HealthItem.UNINSTALL_PROTECTION, HealthStatus.FAIL, "Uninstall protection", "Off. esc could be uninstalled.", HealthFix.UNINSTALL_PROTECTION)
+                when {
+                    !h.lockInstalled -> HealthCheck(
+                        HealthItem.UNINSTALL_PROTECTION, HealthStatus.FAIL, "Uninstall protection",
+                        "esc lock isn't installed. It holds the uninstall lock in a separate app, so banking apps keep working.",
+                        HealthFix.INSTALL_LOCK
+                    )
+                    !h.adminOn -> HealthCheck(
+                        HealthItem.UNINSTALL_PROTECTION, HealthStatus.FAIL, "Uninstall protection",
+                        "Off. esc lock could be removed.", HealthFix.UNINSTALL_PROTECTION
+                    )
+                    h.deviceOwner -> HealthCheck(
+                        HealthItem.UNINSTALL_PROTECTION, HealthStatus.OK, "Uninstall protection",
+                        "On. Full lockdown keeps esc and esc lock installed."
+                    )
+                    else -> HealthCheck(
+                        HealthItem.UNINSTALL_PROTECTION, HealthStatus.OK, "Uninstall protection",
+                        "On. esc lock can't be removed, and it locks the screen if esc is. Full lockdown keeps esc itself installed too."
+                    )
+                }
             )
             if (h.adminOn && !h.forceLockGranted) {
                 add(
                     HealthCheck(
                         HealthItem.FORCE_LOCK, HealthStatus.ATTENTION, "Screen lock on switch-off",
-                        "Allow esc to lock the screen when someone tries to switch uninstall protection off.",
+                        "Allow esc lock to lock the screen when someone tries to switch uninstall protection off.",
                         HealthFix.FORCE_LOCK_REGRANT
                     )
                 )

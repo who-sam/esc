@@ -198,6 +198,16 @@ class ProtectionGapsTest {
     }
 
     @Test
+    fun missingEscLockOffersTheInstallInsteadOfTheAdminScreen() {
+        val row = ProtectionHealth.from(device().copy(lockInstalled = false, adminOn = false), on)[HealthItem.UNINSTALL_PROTECTION]!!
+        assertEquals(HealthStatus.FAIL, row.status)
+        assertEquals(HealthFix.INSTALL_LOCK, row.fix)
+        val off = ProtectionHealth.from(device().copy(adminOn = false), on)[HealthItem.UNINSTALL_PROTECTION]!!
+        assertEquals(HealthFix.UNINSTALL_PROTECTION, off.fix)
+        assertEquals(HealthStatus.OK, ProtectionHealth.from(device(), on)[HealthItem.UNINSTALL_PROTECTION]!!.status)
+    }
+
+    @Test
     fun debuggingUnderFullLockdownIsAFailure() {
         assertEquals(HealthStatus.FAIL, ProtectionHealth.from(device(owner = true, adb = true), on)[HealthItem.USB_DEBUGGING]!!.status)
         assertEquals(HealthStatus.ATTENTION, ProtectionHealth.from(device(adb = true), on)[HealthItem.USB_DEBUGGING]!!.status)

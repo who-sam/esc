@@ -76,7 +76,7 @@ internal fun DnsStep(env: SetupEnv) {
         return
     }
     if (d?.deviceOwner == true) {
-        Banner("esc is the device owner, so it sets Private DNS for you when protection turns on.", tone = BannerTone.GROWTH, icon = EscIcons.Check)
+        Banner("esc lock is the device owner, so it sets Private DNS for you when protection turns on.", tone = BannerTone.GROWTH, icon = EscIcons.Check)
         return
     }
 

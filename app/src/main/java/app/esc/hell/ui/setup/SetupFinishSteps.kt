@@ -77,7 +77,7 @@ internal fun ConfirmStep(env: SetupEnv, blocker: ActivationBlocker?) {
         TickLine("The guard closes blocked sites and searches as you type, and keeps other browsers shut.", done = d?.guardOn == true)
         TickLine(
             if (d?.deviceOwner == true) "Full lockdown: no uninstalling, safe mode or factory reset."
-            else "Uninstall protection: esc can't be removed.",
+            else "Uninstall protection: esc lock can't be removed, and it locks the screen if esc is.",
             done = d?.let { it.adminOn || it.deviceOwner } == true
         )
         if (d?.privateDnsSupported != false) {

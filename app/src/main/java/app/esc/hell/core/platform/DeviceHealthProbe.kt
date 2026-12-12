@@ -7,6 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.annotation.WorkerThread
+import app.esc.hell.core.link.LockInstaller
+import app.esc.hell.core.link.LockLink
 import app.esc.hell.core.policy.LockdownController
 import app.esc.hell.data.EscStorage
 import app.esc.hell.BuildConfig
@@ -24,11 +26,11 @@ import app.esc.hell.model.ProtectionState
 data class DeviceHealth(
     /** esc's accessibility service ("Guard") is enabled. */
     val guardOn: Boolean,
-    /** Device admin ("Uninstall protection") is active. */
+    /** esc lock's device admin ("Uninstall protection") is active. */
     val adminOn: Boolean,
     /** The admin holds force-lock. False also when the admin is off. */
     val forceLockGranted: Boolean,
-    /** esc is device owner ("Full lockdown"). */
+    /** esc lock is device owner ("Full lockdown"). */
     val deviceOwner: Boolean,
     /** Private DNS hostname in use, or null when off / automatic. */
     val privateDnsHost: String?,
@@ -59,7 +61,9 @@ data class DeviceHealth(
     /** This build switches USB debugging off under full lockdown (release builds do; debug builds don't). */
     val lockdownBlocksDebugging: Boolean = true,
     /** esc is on record as installed by Google Play, so banking apps accept the guard; null when unreadable. */
-    val storeInstalled: Boolean? = true
+    val storeInstalled: Boolean? = true,
+    /** esc lock, the app that holds uninstall protection and full lockdown, is installed. */
+    val lockInstalled: Boolean = true
 ) {
     /** The family filter in use, or null when Private DNS points elsewhere or is off. */
     val dnsFilterInUse: DnsFilter? get() = DnsFilter.fromHost(privateDnsHost)
@@ -80,13 +84,14 @@ object DeviceHealthProbe {
     @WorkerThread
     fun probe(context: Context, state: ProtectionState): DeviceHealth {
         val app = context.applicationContext
-        val owner = LockdownController.isDeviceOwner(app)
+        val lock = LockdownController.refreshStatus(app)
+        val owner = lock?.deviceOwner == true
         val browsers = installedOtherBrowsers(app, includeChrome = state.blockAllBrowsers)
-        val hidden = if (owner) browsers.filter { isHidden(app, it) }.toSet() else emptySet()
+        val hidden = if (owner) browsers.filter { it in lock!!.hidden }.toSet() else emptySet()
         return DeviceHealth(
             guardOn = app.isAccessibilityServiceEnabled(),
-            adminOn = app.isDeviceAdminActive(),
-            forceLockGranted = app.hasForceLockPolicy(),
+            adminOn = lock?.adminActive == true,
+            forceLockGranted = lock?.forceLock == true,
             deviceOwner = owner,
             privateDnsHost = app.privateDnsHost(),
             batteryUnrestricted = app.isIgnoringBatteryOptimizations(),
@@ -105,7 +110,8 @@ object DeviceHealthProbe {
             proxyActive = app.isProxyActive(),
             alertsChannelOn = app.isAlertsChannelOn(),
             lockdownBlocksDebugging = BuildConfig.HARDEN_ADB,
-            storeInstalled = app.isStoreInstalled()
+            storeInstalled = app.isStoreInstalled(),
+            lockInstalled = LockLink.isInstalled(app)
         )
     }
 
@@ -117,10 +123,6 @@ object DeviceHealthProbe {
         candidates.filter { LockdownController.isOtherBrowser(it, linkBrowsers, own, includeChrome) }.toSet()
     }.getOrDefault(emptySet())
 
-    private fun isHidden(context: Context, pkg: String): Boolean = runCatching {
-        context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
-            ?.isApplicationHidden(LockdownController.admin(context), pkg) == true
-    }.getOrDefault(false)
 }
 
 /**
@@ -143,7 +145,7 @@ fun Context.intentFor(fix: HealthFix): Intent? = when (fix) {
         else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
     HealthFix.PROFILES -> Intent(Settings.ACTION_SETTINGS)
     // In-app flows: the Private DNS steps sheet and the full-lockdown sheet.
-    HealthFix.DNS_STEPS, HealthFix.FULL_LOCKDOWN_SHEET, HealthFix.BANKING_STEPS -> null
+    HealthFix.DNS_STEPS, HealthFix.FULL_LOCKDOWN_SHEET, HealthFix.BANKING_STEPS, HealthFix.INSTALL_LOCK -> null
 }
 
 /**
@@ -151,6 +153,11 @@ fun Context.intentFor(fix: HealthFix): Intent? = when (fix) {
  * on purpose (no unlock prompt on return). Returns false for in-app fixes or when nothing opened.
  */
 fun Context.launchFix(fix: HealthFix): Boolean {
+    if (fix == HealthFix.INSTALL_LOCK) {
+        escRepository().beginSystemSettingsVisit()
+        LockInstaller.installAsync(this)
+        return true
+    }
     if (intentFor(fix) == null) return false
     if (fix == HealthFix.NOTIFICATIONS) escRepository().beginOwnNotificationSettingsVisit() else escRepository().beginSystemSettingsVisit()
     return when (fix) {

@@ -46,10 +46,14 @@ separate app, coming separately; the last combined version is tagged `combined-1
     of, and the safe-mode prompt is dismissed, also on the lock screen. While the phone's language is
     new and esc is still learning its wording, any Settings page that mentions esc is closed. Pages
     that repair a failing check (Private DNS while the filter is off, for example) stay open.
-  - Optional full lockdown (device owner, `adb shell dpm set-device-owner app.esc.hell/.core.receiver.EscDeviceAdminReceiver`)
+  - Uninstall protection is held by **esc lock** (`app.esc.hell.lock`), a small companion app with
+    no screens that esc carries and installs from setup. It is the device admin, so it can't be
+    removed while protection is on, and it locks the screen if esc is uninstalled or someone asks
+    to switch it off. esc's guard protects esc lock's pages like its own.
+  - Optional full lockdown (esc lock as device owner, `adb shell dpm set-device-owner app.esc.hell.lock/.LockAdminReceiver`)
     turns off safe mode, factory reset, USB debugging (release builds only), sideloading, network
-    reset and language changes, keeps the clock automatic, hides other browsers and sets the DNS
-    filter itself.
+    reset and language changes, keeps the clock automatic, keeps esc and esc lock installed, hides
+    other browsers and sets the DNS filter itself.
 - **The off switch**: a 20-character friend code (only its hash is kept), or a 7-day wait that also
   needs 7 days of phone-on time, so moving the clock or switching the phone off doesn't shorten it.
   A finished wait opens the off switch for 48 hours, then the wait starts over.
@@ -85,7 +89,15 @@ debugging on, a computer that has been allowed to connect can switch protection 
 export ANDROID_HOME=/path/to/Android/Sdk
 ./gradlew testDebugUnitTest assembleRelease
 adb install -r -i com.android.vending app/build/outputs/apk/release/app-release.apk
+adb install -r -i com.android.vending lock/build/outputs/apk/release/lock-release.apk   # or from esc's setup
 ```
+
+esc is two apps. Some banking apps also refuse to start while **one** app is both an accessibility
+service and an active device admin, so esc (the app and its guard) and esc lock (`lock/`, the
+device admin and device owner) are separate. They are signed with the same key, talk through a
+ContentProvider each that answers only the other (package name and signing key are checked), and
+share one contract file, `shared/link/app/esc/link/LockProtocol.kt`. esc carries esc lock's APK
+in its assets, so setup can install it with one tap.
 
 Always install with `-i com.android.vending`. Some banking apps (InstaPay, for one) close
 themselves at start while an accessibility service from an app that wasn't installed by Google

@@ -72,21 +72,21 @@
             </intent-filter>
         </receiver>
 
-        <receiver
-            android:name=".core.receiver.EscDeviceAdminReceiver"
-            android:description="@string/device_admin_description"
+        <!-- esc lock (a separate app, see LockProtocol) reports its admin changes here; answers esc lock only. -->
+        <provider
+            android:name=".core.link.EscLinkProvider"
+            android:authorities="app.esc.hell.link"
             android:directBootAware="true"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            android:exported="true" />
+
+        <receiver
+            android:name=".core.link.LockInstaller$StatusReceiver"
+            android:exported="false">
             <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-                <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
+                <action android:name="app.esc.hell.LOCK_INSTALL_STATUS" />
             </intent-filter>
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/device_admin_policies" />
         </receiver>
+
 
         <receiver
             android:name=".core.receiver.BootReceiver"

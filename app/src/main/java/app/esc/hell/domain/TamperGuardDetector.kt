@@ -1,5 +1,7 @@
 package app.esc.hell.domain
 
+import app.esc.link.LockProtocol
+
 data class TamperCheckResult(
     val isTamperAttempt: Boolean,
     val reason: String
@@ -84,11 +86,20 @@ object TamperGuardDetector {
     const val SERVICE_DESCRIPTION_MARKER = "keeps blocked sites closed in chrome"
 
     /**
-     * A phrase unique to esc's own "deactivate device admin?" warning
-     * (EscDeviceAdminReceiver.WARNING_TEXT). esc writes that text itself, so it is the same in every
+     * A phrase unique to esc lock's own "deactivate device admin?" warning
+     * (LockProtocol.ADMIN_WARNING_TEXT). esc lock writes that text itself, so it is the same in every
      * system language and needs no phrase book.
      */
-    const val ADMIN_WARNING_MARKER = "uninstall lock stays on"
+    const val ADMIN_WARNING_MARKER = LockProtocol.ADMIN_WARNING_MARKER
+
+    /** Labels and packages of esc and esc lock (its device admin, a separate app): both are guarded alike. */
+    private val OWN_LABELS = setOf("esc", LockProtocol.LOCK_LABEL)
+
+    private fun isOwnName(text: String, ownPackageName: String): Boolean {
+        val t = text.trim()
+        return OWN_LABELS.any { t.equals(it, ignoreCase = true) } ||
+            t.equals(ownPackageName, ignoreCase = true) || t.equals(LockProtocol.LOCK_PACKAGE, ignoreCase = true)
+    }
 
     fun isMonitoredPackage(packageName: String?): Boolean =
         packageName != null && packageName in MONITORED_PACKAGES
@@ -215,7 +226,7 @@ object TamperGuardDetector {
         val lower = visibleTexts.norm()
         val title = pageTitle?.let { PhraseBook.normalize(it) }
         val mentionsEsc = visibleTexts.any { t ->
-            t.equals("esc", ignoreCase = true) ||
+            isOwnName(t, ownPackageName) ||
                 t.contains(ownPackageName, ignoreCase = true) ||
                 (t.length <= 120 && WHOLE_WORD_ESC.containsMatchIn(t))
         }
@@ -273,13 +284,14 @@ object TamperGuardDetector {
         }
 
         if (!isInstaller) {
-            // esc's own deactivation warning (its text comes from esc, so no translation is needed).
+            // esc lock's own deactivation warning (its text comes from esc lock, so no translation is needed).
             if (lower.any { it.contains(ADMIN_WARNING_MARKER) }) return result(GuardReason.ADMIN_DEACTIVATION)
 
-            // esc's App-info / storage / battery page, by its header view: works in any language.
+            // esc's or esc lock's App-info / storage / battery page, by its header view: works in any language.
             val headerIsEsc = viewIds.any { (id, text) ->
-                (id.endsWith(":id/entity_header_title") && text.trim().equals("esc", ignoreCase = true)) ||
-                    text.trim().equals(ownPackageName, ignoreCase = true)
+                (id.endsWith(":id/entity_header_title") && OWN_LABELS.any { text.trim().equals(it, ignoreCase = true) }) ||
+                    text.trim().equals(ownPackageName, ignoreCase = true) ||
+                    text.trim().equals(LockProtocol.LOCK_PACKAGE, ignoreCase = true)
             }
             if (headerIsEsc) {
                 val hasActions = viewIds.keys.any { ACTION_BUTTON_ID.matches(it) } || lower.anyEquals(phrases.appInfoActions)
@@ -304,15 +316,15 @@ object TamperGuardDetector {
             else result(null, "benign_installer_screen")
         }
 
-        // 2. Device-admin deactivation for esc ("Activate" pages stay allowed).
+        // 2. Device-admin deactivation for esc lock ("Activate" pages stay allowed).
         if (lower.anyContains(phrases.deactivateAdmin)) return result(GuardReason.ADMIN_DEACTIVATION)
 
         // 3. esc's own accessibility page / stop dialog, and the shortcut editor listing esc.
         if (hasServiceDescription || lower.anyContains(phrases.accessibilityToggle)) return result(GuardReason.ACCESSIBILITY_TOGGLE)
         if (lower.anyContains(phrases.accessibilityShortcuts)) return result(GuardReason.ACCESSIBILITY_SHORTCUT)
 
-        // 4. esc's App-info / storage page: title "esc" plus a destructive action button.
-        val titledEsc = visibleTexts.any { it.trim().equals("esc", ignoreCase = true) }
+        // 4. esc's or esc lock's App-info / storage page: its title plus a destructive action button.
+        val titledEsc = visibleTexts.any { t -> OWN_LABELS.any { t.trim().equals(it, ignoreCase = true) } }
         if (titledEsc && lower.anyEquals(phrases.appInfoActions)) return result(GuardReason.APP_INFO)
 
         // 5. Fail closed while the phrase book may not know this language's words.

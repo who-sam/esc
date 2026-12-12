@@ -1,5 +1,9 @@
 package app.esc.hell.ui.setup
 
+import app.esc.hell.core.link.LockInstaller
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,7 +40,7 @@ import app.esc.hell.ui.theme.StatusTone
 /** The three switches protection can't start without, in checklist order. */
 internal enum class SetupRequirement(val missingReason: String) {
     GUARD("Turn on the guard to continue. Without it esc can't close anything."),
-    UNINSTALL("Turn on uninstall protection to continue. Without it esc could simply be uninstalled."),
+    UNINSTALL("Turn on uninstall protection to continue. Without it esc could simply be uninstalled with no trace."),
     SCREEN_LOCK("Set a screen lock to continue. Without one, uninstall protection can be switched off in a few taps.")
 }
 
@@ -85,6 +89,12 @@ internal fun ChecklistStep(env: SetupEnv) {
         context.launchFix(f)
     }
 
+    // Installing esc lock is the first half of uninstall protection: once it is in, ask Android to activate it.
+    val lockInstall by LockInstaller.status.collectAsState()
+    LaunchedEffect(lockInstall?.phase) {
+        if (lockInstall?.phase == LockInstaller.Phase.DONE && d?.adminOn != true) fix(HealthFix.UNINSTALL_PROTECTION)
+    }
+
     val missing = missingRequirements(d)
     Text(
         when {
@@ -122,11 +132,13 @@ internal fun ChecklistStep(env: SetupEnv) {
                 stateLabel = word(uninstall, "Off", "On"),
                 detail = when {
                     d?.deviceOwner == true -> "Covered by full lockdown."
-                    uninstall == true -> "esc can't be uninstalled while protection is on."
-                    else -> "Stops esc from being uninstalled while protection is on."
+                    uninstall == true -> "esc lock can't be removed while protection is on, and it locks the screen if esc is."
+                    lockInstall?.phase == LockInstaller.Phase.FAILED -> lockInstall!!.text
+                    d?.lockInstalled == false -> "Installs esc lock, a small companion app that holds the uninstall lock. It is separate from esc so banking apps keep working."
+                    else -> "Stops esc lock from being removed while protection is on, and locks the screen if esc is."
                 },
-                actionLabel = if (uninstall == false) "Turn on" else null,
-                onAction = if (uninstall == false) ({ fix(HealthFix.UNINSTALL_PROTECTION) }) else null
+                actionLabel = if (uninstall == false) (if (d?.lockInstalled == false) "Install" else "Turn on") else null,
+                onAction = if (uninstall == false) ({ fix(if (d?.lockInstalled == false) HealthFix.INSTALL_LOCK else HealthFix.UNINSTALL_PROTECTION) }) else null
             )
         }
         Hairline()

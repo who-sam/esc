@@ -89,7 +89,7 @@ internal fun PreviewHealth(dark: Boolean = false) = PreviewFrame(dark) {
         Hairline()
         HealthRow("Family DNS filter", StatusTone.ATTENTION, detail = "Private DNS is a phone-wide setting.", actionLabel = "Fix", onAction = {})
         Hairline()
-        HealthRow("Uninstall protection", StatusTone.ALERT, detail = "esc can be removed right now.", actionLabel = "Turn on", onAction = {})
+        HealthRow("Uninstall protection", StatusTone.ALERT, detail = "esc lock could be removed right now.", actionLabel = "Turn on", onAction = {})
         Hairline()
         HealthRow("Full lockdown", StatusTone.OPTIONAL, stateLabel = "Optional upgrade", detail = "Closes safe mode and factory reset.")
     }

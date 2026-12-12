@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- esc mark: a broken loop with a dot that has slipped out through the gap. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M55.78,37.99 A19,19 0 1,0 70.01,52.23"
+        android:strokeWidth="6"
+        android:strokeColor="#EDF0E7"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#EDF0E7"
+        android:pathData="M73.42,34.58 m-5.4,0 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0" />
+</vector>

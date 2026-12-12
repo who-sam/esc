@@ -179,9 +179,11 @@ class EscRepository private constructor(
         return true
     }
 
-    /** Re-applies device-owner policies to match the current state (boot, service start, changes). */
+    /**
+     * Tells esc lock the current state (boot, service start, changes): it keeps whether protection
+     * is on for its deactivation answer and, as device owner, applies or lifts full lockdown.
+     */
     fun syncLockdown() {
-        if (!platform.isDeviceOwner()) return
         val p = _state.value.protection
         if (p.active) platform.applyLockdown(p) else platform.releaseLockdown()
     }

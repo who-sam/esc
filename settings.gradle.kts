@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "esc"
-include(":app")
+include(":app", ":lock")

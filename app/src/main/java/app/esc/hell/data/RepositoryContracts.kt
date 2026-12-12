@@ -61,10 +61,10 @@ interface ProtectionPlatform {
     /** True when the phone has a secure lock screen. */
     fun isDeviceSecure(): Boolean
 
-    /** Re-applies full-lockdown policies for [protection] (device owner only; else a no-op). */
+    /** Tells esc lock protection is on and, as device owner, re-applies full lockdown for [protection]. */
     fun applyLockdown(protection: ProtectionState)
 
-    /** Lifts every full-lockdown policy. */
+    /** Tells esc lock protection is off and lifts every full-lockdown policy. */
     fun releaseLockdown()
 }
 

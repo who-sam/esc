@@ -69,9 +69,17 @@ class TamperGuardDetectorTest {
         // Activating device admin is allowed; deactivating is not.
         assertFalse(TamperGuardDetector.evaluateScreen(settings, listOf("esc", "Activate this device admin app", "Cancel")).isTamperAttempt)
         assertTrue(TamperGuardDetector.evaluateScreen(settings, listOf("esc", "Deactivate this device admin app", "Cancel")).isTamperAttempt)
-        // esc's own deactivation warning, with Settings in a language the phrase book lacks.
-        val warning = "Protection is on: " + app.esc.hell.core.receiver.EscDeviceAdminReceiver.WARNING_TEXT
+        // esc lock's own deactivation warning, with Settings in a language the phrase book lacks.
+        val warning = app.esc.link.LockProtocol.ADMIN_WARNING_TEXT
         assertTrue(TamperGuardDetector.evaluateScreen(settings, listOf(warning, "إلغاء", "حسنًا")).isTamperAttempt)
+        // esc lock (the separate admin app) is guarded like esc: its deactivation, App info and uninstall dialog.
+        assertTrue(TamperGuardDetector.evaluateScreen(settings, listOf("esc lock", "Deactivate this device admin app", "Cancel")).isTamperAttempt)
+        assertFalse(TamperGuardDetector.evaluateScreen(settings, listOf("esc lock", "Activate this device admin app", "Cancel")).isTamperAttempt)
+        assertEquals(
+            GuardReason.APP_INFO,
+            TamperGuardDetector.evaluateScreen(settings, listOf("App info", "esc lock", "Force stop", "Uninstall")).guardReason
+        )
+        assertTrue(TamperGuardDetector.evaluateScreen("com.google.android.packageinstaller", listOf("esc lock", "Do you want to uninstall this app?", "Cancel", "OK")).isTamperAttempt)
         // App list containing esc is fine.
         assertFalse(TamperGuardDetector.evaluateScreen(settings, listOf("All apps", "Chrome", "esc", "Gmail")).isTamperAttempt)
         // esc's accessibility page.

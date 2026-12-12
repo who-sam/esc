@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  esc lock: no screens and no accessibility service. esc drives it through LockControlProvider,
+  which answers esc only (same package name and signing key).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="internalOnly">
+
+    <!-- Browsers to hide are chosen by esc; this only checks the two apps can see each other. -->
+    <queries>
+        <package android:name="app.esc.hell" />
+        <provider android:authorities="app.esc.hell.link" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:allowClearUserData="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true">
+
+        <receiver
+            android:name=".LockAdminReceiver"
+            android:description="@string/device_admin_description"
+            android:directBootAware="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+                <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin_policies" />
+        </receiver>
+
+        <!-- esc removed while protection is on: lock the screen. -->
+        <receiver
+            android:name=".EscRemovedReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".LockControlProvider"
+            android:authorities="app.esc.hell.lock.control"
+            android:directBootAware="true"
+            android:exported="true" />
+    </application>
+</manifest>

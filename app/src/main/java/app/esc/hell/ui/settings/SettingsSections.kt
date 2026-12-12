@@ -39,6 +39,11 @@ import app.esc.hell.ui.theme.ListRow
 import app.esc.hell.ui.theme.SegmentedControl
 import app.esc.hell.ui.theme.TertiaryButton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import app.esc.hell.core.link.LockInstaller
+import app.esc.hell.ui.protection.onIo
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
 
 /** Shown in place of a live state until the first device probe finishes. */
 internal const val CHECKING = "Checking…"
@@ -175,7 +180,8 @@ internal fun AppSection(
 }
 
 /**
- * Device admin ("Uninstall protection"). Locked while protection is on. Switching it off is applied
+ * Device admin ("Uninstall protection"), held by esc lock, the separate app esc installs from its
+ * own copy (see LockProtocol for why it is separate). Locked while protection is on. Switching it off is applied
  * at once on screen and kept until a fresh probe confirms it, so the switch never flickers back.
  */
 @Composable
@@ -186,8 +192,20 @@ private fun UninstallProtectionRow(
     messenger: SettingsMessenger
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val device = health.device
     val probed = device?.adminOn
+    val install by LockInstaller.status.collectAsState()
+    LaunchedEffect(install?.phase) {
+        when (install?.phase) {
+            LockInstaller.Phase.DONE -> {
+                health.refresh()
+                messenger.show("esc lock is installed. Turn uninstall protection on again to finish.")
+            }
+            LockInstaller.Phase.FAILED -> messenger.show(install!!.text)
+            else -> Unit
+        }
+    }
     // The value the user just chose, shown until the probe agrees (or a few seconds pass).
     var pending by rememberSaveable { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(probed, pending) {
@@ -209,7 +227,9 @@ private fun UninstallProtectionRow(
     val protectionOn = state.protection.active
     val subtitle = when {
         device == null && pending == null -> CHECKING
-        on -> "On. Android won't uninstall esc until this is switched off."
+        install?.phase == LockInstaller.Phase.WORKING || install?.phase == LockInstaller.Phase.NEEDS_YOU -> install!!.text
+        device?.lockInstalled == false -> "Off. Turning it on installs esc lock, a small companion app that holds the lock."
+        on -> "On. esc lock holds it, and locks the screen if esc is uninstalled."
         else -> "Off. esc can be uninstalled like any other app."
     }
     EscSwitchRow(
@@ -219,16 +239,22 @@ private fun UninstallProtectionRow(
             when {
                 protectionOn -> messenger.show("Locked while protection is on. Your friend's code turns protection off on the Protection tab.")
                 device == null -> Unit
+                want && !device.lockInstalled -> LockInstaller.installAsync(context)
                 want -> {
                     repo.beginSystemSettingsVisit()
                     val started = runCatching { addAdmin.launch(context.requestDeviceAdminIntent()) }.isSuccess
                     if (!started) messenger.show("This phone doesn't allow uninstall protection.")
                 }
                 device.deviceOwner -> messenger.show("Full lockdown is set up. Remove it on the Protection tab first.")
-                else -> {
-                    context.removeDeviceAdmin()
-                    pending = false
-                    messenger.show("Uninstall protection is off.")
+                else -> scope.launch {
+                    val off = onIo { context.removeDeviceAdmin() }
+                    if (off) {
+                        pending = false
+                        messenger.show("Uninstall protection is off.")
+                    } else {
+                        health.refresh()
+                        messenger.show("esc lock didn't answer. Try again.")
+                    }
                 }
             }
         },

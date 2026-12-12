@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device-admin>
+    <uses-policies>
+        <!-- lockNow() when deactivation is requested, or esc is removed, while protection is on. -->
+        <force-lock />
+    </uses-policies>
+</device-admin>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">esc lock</string>
+    <string name="device_admin_description">Keeps esc lock from being removed while protection is on. With full lockdown it keeps esc itself installed too.</string>
+</resources>
