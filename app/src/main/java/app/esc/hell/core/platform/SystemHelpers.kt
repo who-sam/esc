@@ -220,11 +220,6 @@ fun Context.privateDnsHost(): String? = LockdownController.currentPrivateDnsHost
 fun Context.isPrivateDnsHost(host: String): Boolean =
     privateDnsHost()?.equals(host.trim().trimEnd('.'), ignoreCase = true) == true
 
-/**
- * esc is exempt from app hibernation / permission auto-revoke (Android 11+). Null when the
- * platform has no such feature. An active device admin is always exempt: Android greys out
- * "Manage app if unused" for it, while `isAutoRevokeWhitelisted` still reads false.
- */
 /** The store Android records as esc's installer. Banking apps only trust accessibility services from it. */
 const val TRUSTED_INSTALLER = "com.android.vending"
 
@@ -240,6 +235,11 @@ fun Context.isStoreInstalled(): Boolean? = runCatching {
     installer == TRUSTED_INSTALLER
 }.getOrNull()
 
+/**
+ * The user switched "Manage app if unused" off for esc (Android 11+). Null when the platform has no
+ * such feature. Doesn't see system exemptions: with a device owner, Android greys the switch out
+ * for every app while this still reads false (see DeviceHealthProbe).
+ */
 fun Context.isHibernationExempt(): Boolean? =
     if (Build.VERSION.SDK_INT < 30) null
     else runCatching { packageManager.isAutoRevokeWhitelisted }.getOrNull()

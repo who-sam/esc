@@ -101,7 +101,9 @@ object DeviceHealthProbe {
             adbWifiEnabled = app.isAdbWifiEnabled(),
             vpnActive = app.isVpnActive(),
             guardOnShortcut = app.isGuardOnAccessibilityShortcut(),
-            hibernationExempt = app.isHibernationExempt(),
+            // With a device owner (esc lock under full lockdown), Android turns "Manage app if
+            // unused" off and greys it out for every app, while isAutoRevokeWhitelisted reads false.
+            hibernationExempt = if (owner) true else app.isHibernationExempt(),
             extraProfiles = app.extraProfileCount(),
             otherBrowsers = browsers,
             hiddenBrowsers = hidden,
