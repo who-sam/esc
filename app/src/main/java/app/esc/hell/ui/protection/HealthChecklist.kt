@@ -69,11 +69,19 @@ internal fun HealthChecklist(
             return@Column
         }
         val problems = health.problems
-        val rest = health.checks.filter { !it.status.isProblem }
+        // Not gaps, but worth seeing without opening the folded list.
+        val notices = health.checks.filter { it.item in NOTICE_ITEMS && !it.status.isProblem }
+        val rest = health.checks.filter { !it.status.isProblem && it !in notices }
         if (problems.isNotEmpty()) {
             SectionLabel(if (problems.size == 1) "Needs attention" else "Needs attention · ${problems.size}")
             Spacer(Modifier.height(EscSpacing.s))
             ChecksCard(problems, onFix)
+            Spacer(Modifier.height(EscSpacing.xl))
+        }
+        if (notices.isNotEmpty()) {
+            SectionLabel("Good to know")
+            Spacer(Modifier.height(EscSpacing.s))
+            ChecksCard(notices, onFix)
             Spacer(Modifier.height(EscSpacing.xl))
         }
         if (rest.isNotEmpty()) {
@@ -89,6 +97,8 @@ internal fun HealthChecklist(
         )
     }
 }
+
+private val NOTICE_ITEMS = setOf(HealthItem.BANKING_APPS)
 
 @Composable
 private fun ChecksCard(checks: List<HealthCheck>, onFix: (HealthFix) -> Unit) {

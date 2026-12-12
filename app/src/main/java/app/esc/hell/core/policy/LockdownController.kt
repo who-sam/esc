@@ -50,6 +50,12 @@ object LockdownController {
     val blocksDebugging: Boolean get() = BuildConfig.HARDEN_ADB
 
     /** adb command shown to the user to make esc the device owner. */
+    /** Reinstalls esc on record as a Play Store install, which banking apps accept (see `isStoreInstalled`). */
+    const val STORE_INSTALL_COMMAND = "adb install -r -i com.android.vending app-release.apk"
+
+    /** [STORE_INSTALL_COMMAND] laid out for the screen. */
+    const val STORE_INSTALL_COMMAND_DISPLAY = "adb install -r\n-i com.android.vending\napp-release.apk"
+
     const val SET_OWNER_COMMAND = "adb shell dpm set-device-owner app.esc.hell/.core.receiver.EscDeviceAdminReceiver"
 
     /**

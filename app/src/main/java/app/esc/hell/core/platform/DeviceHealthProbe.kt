@@ -57,7 +57,9 @@ data class DeviceHealth(
     /** esc's "Protection alerts" channel isn't switched off. */
     val alertsChannelOn: Boolean = true,
     /** This build switches USB debugging off under full lockdown (release builds do; debug builds don't). */
-    val lockdownBlocksDebugging: Boolean = true
+    val lockdownBlocksDebugging: Boolean = true,
+    /** esc is on record as installed by Google Play, so banking apps accept the guard; null when unreadable. */
+    val storeInstalled: Boolean? = true
 ) {
     /** The family filter in use, or null when Private DNS points elsewhere or is off. */
     val dnsFilterInUse: DnsFilter? get() = DnsFilter.fromHost(privateDnsHost)
@@ -102,7 +104,8 @@ object DeviceHealthProbe {
             privateDnsSupported = NetworkRules.privateDnsSupported(android.os.Build.VERSION.SDK_INT),
             proxyActive = app.isProxyActive(),
             alertsChannelOn = app.isAlertsChannelOn(),
-            lockdownBlocksDebugging = BuildConfig.HARDEN_ADB
+            lockdownBlocksDebugging = BuildConfig.HARDEN_ADB,
+            storeInstalled = app.isStoreInstalled()
         )
     }
 
@@ -140,7 +143,7 @@ fun Context.intentFor(fix: HealthFix): Intent? = when (fix) {
         else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
     HealthFix.PROFILES -> Intent(Settings.ACTION_SETTINGS)
     // In-app flows: the Private DNS steps sheet and the full-lockdown sheet.
-    HealthFix.DNS_STEPS, HealthFix.FULL_LOCKDOWN_SHEET -> null
+    HealthFix.DNS_STEPS, HealthFix.FULL_LOCKDOWN_SHEET, HealthFix.BANKING_STEPS -> null
 }
 
 /**

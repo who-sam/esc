@@ -18,6 +18,7 @@ import app.esc.hell.core.surface.EscLaunch.Destination
 import app.esc.hell.core.watchdog.EscBackground
 import app.esc.hell.domain.DayStatus
 import app.esc.hell.domain.Faith
+import app.esc.hell.domain.Verse
 import app.esc.hell.domain.Milestones
 import app.esc.hell.domain.Patterns
 import app.esc.hell.model.DnsFilter
@@ -35,6 +36,10 @@ import java.util.Locale
  * esc's glass home-screen widgets besides the streak widget ([EscWidgetProvider]): the verse of
  * the day, a dhikr counter, this week, protection at a glance and quick actions.
  *
+ * Taps act in place wherever they can (next verse, count, cycle the figures, pledge, re-check):
+ * each goes to the widget's own receiver as a broadcast, which updates its state and re-renders.
+ * Only labelled buttons open esc (urge help, protection, "Open esc", and "Tap to fix / set up").
+ *
  * None is polled by the host (updatePeriodMillis = 0). EscBackground calls [updateAll] when the
  * streak day, protection, the day or the faith setting change; the guard check refreshes them too.
  */
@@ -47,7 +52,7 @@ object EscWidgets {
         update(context, DhikrWidget::class.java) { DhikrWidget.views(context) }
         update(context, WeekWidget::class.java) { WeekWidget.views(context, state, it) }
         update(context, ShieldWidget::class.java) { ShieldWidget.views(context, state) }
-        update(context, ActionsWidget::class.java) { ActionsWidget.views(context) }
+        update(context, ActionsWidget::class.java) { ActionsWidget.views(context, state) }
     }
 
     internal fun update(context: Context, cls: Class<out AppWidgetProvider>, render: (Bundle?) -> RemoteViews) {
@@ -59,6 +64,51 @@ object EscWidgets {
 
     /** The placement's portrait height in dp, or 0 when unknown. */
     internal fun Bundle?.heightDp(): Int = this?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+
+    /** A tap that stays on the home screen: an explicit broadcast to [cls] with [action]. */
+    internal fun broadcast(context: Context, cls: Class<out AppWidgetProvider>, action: String, code: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            code,
+            Intent(context, cls).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+}
+
+/**
+ * What the widgets show between taps: the verse offset (reset each day, so the day starts on the
+ * verse of the day) and which figure the streak and week widgets show. Device-protected storage,
+ * so taps work before the first unlock too.
+ */
+internal object WidgetState {
+    private const val PREFS = "widget_state"
+    private const val KEY_VERSE_DAY = "verse_day"
+    private const val KEY_VERSE_OFFSET = "verse_offset"
+    private const val KEY_STREAK_VIEW = "streak_view"
+    private const val KEY_WEEK_VIEW = "week_view"
+
+    private fun prefs(context: Context) =
+        context.createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** How many verses past the verse of the day [epochDay] the widgets are; 0 on a new day. */
+    fun verseOffset(context: Context, epochDay: Long): Int {
+        val p = prefs(context)
+        return if (p.getLong(KEY_VERSE_DAY, Long.MIN_VALUE) == epochDay) p.getInt(KEY_VERSE_OFFSET, 0).coerceAtLeast(0) else 0
+    }
+
+    fun nextVerse(context: Context, epochDay: Long) {
+        val next = (verseOffset(context, epochDay) + 1) % Faith.ALL.size
+        prefs(context).edit().putLong(KEY_VERSE_DAY, epochDay).putInt(KEY_VERSE_OFFSET, next).apply()
+    }
+
+    /** The verse the widgets show on [epochDay]. */
+    fun verse(context: Context, epochDay: Long): Verse = Faith.verseOfTheDay(epochDay + verseOffset(context, epochDay))
+
+    fun streakView(context: Context): Int = prefs(context).getInt(KEY_STREAK_VIEW, 0).coerceAtLeast(0)
+    fun nextStreakView(context: Context) = prefs(context).edit().putInt(KEY_STREAK_VIEW, streakView(context) + 1).apply()
+
+    fun weekView(context: Context): Int = prefs(context).getInt(KEY_WEEK_VIEW, 0).coerceAtLeast(0)
+    fun nextWeekView(context: Context) = prefs(context).edit().putInt(KEY_WEEK_VIEW, weekView(context) + 1).apply()
 }
 
 /** Shared plumbing: render on update and on resize, and keep the background work running. */
@@ -77,13 +127,24 @@ abstract class GlassWidgetProvider : AppWidgetProvider() {
     }
 }
 
-/** The verse of the day in Arabic, its meaning and reference. Tapping opens esc. */
+/** The verse of the day in Arabic, its meaning and reference. Tapping shows another verse, in place. */
 class VerseWidget : GlassWidgetProvider() {
     override fun render(context: Context, state: EscUiState, options: Bundle?) = views(context, options)
 
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_NEXT) return super.onReceive(context, intent)
+        WidgetState.nextVerse(context, LocalDate.now().toEpochDay())
+        EscWidgets.update(context, VerseWidget::class.java) { views(context, it) }
+        // The streak widget shows the same verse when tall.
+        EscWidgetProvider.updateAll(context, context.escRepository().state.value)
+    }
+
     companion object {
+        const val ACTION_NEXT = "app.esc.hell.widget.VERSE_NEXT"
+
         fun views(context: Context, options: Bundle?, today: LocalDate = LocalDate.now()): RemoteViews {
-            val verse = Faith.verseOfTheDay(today.toEpochDay())
+            val offset = WidgetState.verseOffset(context, today.toEpochDay())
+            val verse = WidgetState.verse(context, today.toEpochDay())
             // Short placements keep the Arabic and the reference; the meaning needs the room.
             val height = with(EscWidgets) { options.heightDp() }
             val roomy = height == 0 || height >= 150
@@ -93,8 +154,12 @@ class VerseWidget : GlassWidgetProvider() {
                 setViewVisibility(R.id.widget_verse_en, if (roomy) View.VISIBLE else View.GONE)
                 setInt(R.id.widget_verse_ar, "setMaxLines", if (roomy) 3 else 2)
                 setTextViewText(R.id.widget_verse_cite, verse.citation)
-                setContentDescription(R.id.widget_root, "Verse of the day, ${verse.citation}: ${verse.english}")
-                setOnClickPendingIntent(R.id.widget_root, EscLaunch.pendingIntent(context, Destination.HOME, 575))
+                setTextViewText(R.id.widget_verse_header, if (offset == 0) context.getString(R.string.widget_verse_header) else "Another verse")
+                setContentDescription(
+                    R.id.widget_root,
+                    (if (offset == 0) "Verse of the day" else "Another verse") + ", ${verse.citation}: ${verse.english} Tap for another verse."
+                )
+                setOnClickPendingIntent(R.id.widget_root, EscWidgets.broadcast(context, VerseWidget::class.java, ACTION_NEXT, 575))
             }
         }
     }
@@ -132,19 +197,13 @@ class DhikrWidget : GlassWidgetProvider() {
                 setTextViewText(R.id.widget_dhikr_of, "of ${dhikr.target}")
                 setContentDescription(R.id.widget_dhikr_bead, "Count. $count of ${dhikr.target}: ${dhikr.english}")
                 setContentDescription(R.id.widget_dhikr_phrase, "${dhikr.english} Tap for the next phrase.")
-                setOnClickPendingIntent(R.id.widget_dhikr_bead, broadcast(context, ACTION_TAP, 580))
-                setOnClickPendingIntent(R.id.widget_dhikr_phrase, broadcast(context, ACTION_NEXT, 581))
-                setOnClickPendingIntent(R.id.widget_dhikr_reset, broadcast(context, ACTION_RESET, 582))
+                // The whole card counts, like a tasbih; a tap anywhere unhandled would make the launcher open esc.
+                setOnClickPendingIntent(R.id.widget_root, EscWidgets.broadcast(context, DhikrWidget::class.java, ACTION_TAP, 580))
+                setOnClickPendingIntent(R.id.widget_dhikr_bead, EscWidgets.broadcast(context, DhikrWidget::class.java, ACTION_TAP, 580))
+                setOnClickPendingIntent(R.id.widget_dhikr_phrase, EscWidgets.broadcast(context, DhikrWidget::class.java, ACTION_NEXT, 581))
+                setOnClickPendingIntent(R.id.widget_dhikr_reset, EscWidgets.broadcast(context, DhikrWidget::class.java, ACTION_RESET, 582))
             }
         }
-
-        private fun broadcast(context: Context, action: String, code: Int): PendingIntent =
-            PendingIntent.getBroadcast(
-                context,
-                code,
-                Intent(context, DhikrWidget::class.java).setAction(action),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
     }
 }
 
@@ -179,18 +238,36 @@ internal object DhikrCount {
     }
 }
 
-/** The streak, the last seven days as dots and, when tall, the bar to the next milestone. */
+/**
+ * The streak, the last seven days as dots and, when tall, the bar to the next milestone. Tapping
+ * cycles the caption in place: streak and best, clean days this week, time to the next milestone.
+ */
 class WeekWidget : GlassWidgetProvider() {
     override fun render(context: Context, state: EscUiState, options: Bundle?) = views(context, state, options)
 
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_CYCLE) return super.onReceive(context, intent)
+        WidgetState.nextWeekView(context)
+        val state = context.escRepository().state.value
+        EscWidgets.update(context, WeekWidget::class.java) { views(context, state, it) }
+    }
+
     companion object {
+        const val ACTION_CYCLE = "app.esc.hell.widget.WEEK_CYCLE"
+
         /** From this height the milestone bar shows under the days. */
         private const val TALL_HEIGHT_DP = 110
 
         private val LETTERS = intArrayOf(R.id.widget_l0, R.id.widget_l1, R.id.widget_l2, R.id.widget_l3, R.id.widget_l4, R.id.widget_l5, R.id.widget_l6)
         private val MARKS = intArrayOf(R.id.widget_m0, R.id.widget_m1, R.id.widget_m2, R.id.widget_m3, R.id.widget_m4, R.id.widget_m5, R.id.widget_m6)
 
-        fun views(context: Context, state: EscUiState, options: Bundle?, now: Long = System.currentTimeMillis()): RemoteViews {
+        fun views(
+            context: Context,
+            state: EscUiState,
+            options: Bundle?,
+            now: Long = System.currentTimeMillis(),
+            view: Int = WidgetState.weekView(context)
+        ): RemoteViews {
             val p = state.protection
             val days = lastSevenDays(state, now)
             val streak = p.currentStreakDays(now)
@@ -201,10 +278,14 @@ class WeekWidget : GlassWidgetProvider() {
                 setTextViewText(R.id.widget_week_count, if (p.active) streak.toString() else "esc")
                 setTextColor(R.id.widget_week_count, context.getColor(if (p.active) R.color.widget_growth else R.color.widget_ink))
                 val unit = if (streak == 1) "day" else "days"
-                setTextViewText(
-                    R.id.widget_week_caption,
-                    if (p.active) "$unit clean" + (if (best > streak) " · best $best" else "") else "$clean of 7 days clean"
-                )
+                val captions = buildList {
+                    if (p.active) add("$unit clean" + (if (best > streak) " · best $best" else ""))
+                    add("$clean of 7 days clean")
+                    if (!p.active) add("Protection off")
+                    // The tall layout shows the next milestone under the days already.
+                    if (p.active && !tall) add("${Milestones.timeToNextText(p.currentStreakMs(now))} to ${Milestones.label(Milestones.nextMilestone(streak))}")
+                }
+                setTextViewText(R.id.widget_week_caption, captions[Math.floorMod(view, captions.size)])
                 days.forEachIndexed { i, (date, status) ->
                     val isToday = i == days.lastIndex
                     setTextViewText(LETTERS[i], date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()))
@@ -229,9 +310,11 @@ class WeekWidget : GlassWidgetProvider() {
                 }
                 setContentDescription(
                     R.id.widget_root,
-                    (if (p.active) "$streak $unit clean. " else "") + "$clean of the last 7 days clean. Opens esc."
+                    (if (p.active) "$streak $unit clean. " else "") + "$clean of the last 7 days clean." +
+                        " Tap for more."
                 )
-                setOnClickPendingIntent(R.id.widget_root, EscLaunch.pendingIntent(context, Destination.HOME, 585))
+                // Always set: where a widget has no tap action the launcher opens esc instead.
+                setOnClickPendingIntent(R.id.widget_root, EscWidgets.broadcast(context, WeekWidget::class.java, ACTION_CYCLE, 585))
             }
         }
 
@@ -247,11 +330,22 @@ class WeekWidget : GlassWidgetProvider() {
     }
 }
 
-/** Protection at a glance: on, off or needing attention, and its three layers. */
+/**
+ * Protection at a glance: on, off or needing attention, and its three layers. While all is well a
+ * tap checks the layers again in place; only "Tap to fix" and "Tap to set up" open esc.
+ */
 class ShieldWidget : GlassWidgetProvider() {
     override fun render(context: Context, state: EscUiState, options: Bundle?) = views(context, state)
 
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_REFRESH) return super.onReceive(context, intent)
+        val state = context.escRepository().state.value
+        EscWidgets.update(context, ShieldWidget::class.java) { views(context, state) }
+    }
+
     companion object {
+        const val ACTION_REFRESH = "app.esc.hell.widget.SHIELD_REFRESH"
+
         private val DOTS = intArrayOf(R.id.widget_r0_dot, R.id.widget_r1_dot, R.id.widget_r2_dot)
         private val STATES = intArrayOf(R.id.widget_r0_state, R.id.widget_r1_state, R.id.widget_r2_state)
 
@@ -262,15 +356,19 @@ class ShieldWidget : GlassWidgetProvider() {
                 runCatching { DnsFilter.isFilterHost(app.privateDnsHost()) }.getOrDefault(false),
                 runCatching { app.isDeviceAdminActive() }.getOrDefault(false)
             )
-            return views(context, state.protection.active, layers)
+            return views(context, state.protection.active, layers, System.currentTimeMillis())
         }
 
-        internal fun views(context: Context, active: Boolean, layers: List<Boolean>): RemoteViews {
+        internal fun views(context: Context, active: Boolean, layers: List<Boolean>, checkedAtMs: Long? = null): RemoteViews {
             val on = layers.count { it }
+            val allOn = active && on == layers.size
+            val checked = checkedAtMs?.let {
+                " · " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it))
+            }.orEmpty()
             val (title, sub, icon) = when {
-                !active -> Triple("Off", "Protection is off", R.drawable.widget_shield_off)
-                on == layers.size -> Triple("Protected", "All ${layers.size} layers on", R.drawable.widget_shield_on)
-                else -> Triple("Check esc", "$on of ${layers.size} layers on", R.drawable.widget_shield_warn)
+                !active -> Triple("Off", "Tap to set up", R.drawable.widget_shield_off)
+                allOn -> Triple("Protected", "All ${layers.size} layers on$checked", R.drawable.widget_shield_on)
+                else -> Triple("Check esc", "$on of ${layers.size} on · tap to fix", R.drawable.widget_shield_warn)
             }
             return RemoteViews(context.packageName, R.layout.widget_shield).apply {
                 setImageViewResource(R.id.widget_shield_icon, icon)
@@ -281,21 +379,61 @@ class ShieldWidget : GlassWidgetProvider() {
                     setTextViewText(STATES[i], if (ok) "On" else "Off")
                     setTextColor(STATES[i], context.getColor(if (ok || !active) R.color.widget_muted else R.color.widget_slip))
                 }
-                setContentDescription(R.id.widget_root, "Protection: $title. $sub. Opens protection.")
-                setOnClickPendingIntent(R.id.widget_root, EscLaunch.pendingIntent(context, if (active) Destination.HEALTH else Destination.HOME, 588))
+                setContentDescription(
+                    R.id.widget_root,
+                    "Protection: $title. " + when {
+                        allOn -> "All ${layers.size} layers on. Tap to check again."
+                        active -> "$on of ${layers.size} layers on. Opens protection to fix it."
+                        else -> "Opens esc to set it up."
+                    }
+                )
+                setOnClickPendingIntent(
+                    R.id.widget_root,
+                    when {
+                        allOn -> EscWidgets.broadcast(context, ShieldWidget::class.java, ACTION_REFRESH, 588)
+                        active -> EscLaunch.pendingIntent(context, Destination.HEALTH, 589)
+                        else -> EscLaunch.pendingIntent(context, Destination.HOME, 587)
+                    }
+                )
             }
         }
     }
 }
 
-/** Four round buttons: urge help, check in, protection and esc itself. */
+/**
+ * Four round buttons: urge help, today's pledge, protection and esc itself. The pledge is made
+ * right on the home screen (the button turns green); the other three open esc where they say.
+ */
 class ActionsWidget : GlassWidgetProvider() {
-    override fun render(context: Context, state: EscUiState, options: Bundle?) = views(context)
+    override fun render(context: Context, state: EscUiState, options: Bundle?) = views(context, state)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val repo = context.escRepository()
+        when (intent.action) {
+            ACTION_PLEDGE -> repo.pledgeToday()
+            ACTION_IDLE -> Unit
+            else -> return super.onReceive(context, intent)
+        }
+        EscWidgets.updateAll(context, repo.state.value)
+    }
 
     companion object {
-        fun views(context: Context): RemoteViews = RemoteViews(context.packageName, R.layout.widget_actions).apply {
+        const val ACTION_PLEDGE = "app.esc.hell.widget.PLEDGE"
+
+        /** A tap between the buttons: nothing happens (without it the launcher would open esc). */
+        const val ACTION_IDLE = "app.esc.hell.widget.ACTIONS_IDLE"
+
+        fun views(context: Context, state: EscUiState, today: LocalDate = LocalDate.now()): RemoteViews =
+            views(context, pledged = state.checkInFor(today.toString())?.pledged == true)
+
+        internal fun views(context: Context, pledged: Boolean): RemoteViews = RemoteViews(context.packageName, R.layout.widget_actions).apply {
+            setInt(R.id.widget_act_checkin_circle, "setBackgroundResource", if (pledged) R.drawable.widget_action_circle_done else R.drawable.widget_action_circle)
+            setImageViewResource(R.id.widget_act_checkin_icon, if (pledged) R.drawable.widget_ic_check_done else R.drawable.widget_ic_check)
+            setTextViewText(R.id.widget_act_checkin_label, if (pledged) "Pledged" else context.getString(R.string.widget_act_checkin))
+            setContentDescription(R.id.widget_act_checkin, if (pledged) "Today's pledge made." else "Pledge to stay clean today.")
+            setOnClickPendingIntent(R.id.widget_root, EscWidgets.broadcast(context, ActionsWidget::class.java, ACTION_IDLE, 594))
             setOnClickPendingIntent(R.id.widget_act_urge, EscLaunch.pendingIntent(context, Destination.URGE, 590))
-            setOnClickPendingIntent(R.id.widget_act_checkin, EscLaunch.pendingIntent(context, Destination.CHECK_IN, 591))
+            setOnClickPendingIntent(R.id.widget_act_checkin, EscWidgets.broadcast(context, ActionsWidget::class.java, ACTION_PLEDGE, 591))
             setOnClickPendingIntent(R.id.widget_act_shield, EscLaunch.pendingIntent(context, Destination.HEALTH, 592))
             setOnClickPendingIntent(R.id.widget_act_home, EscLaunch.pendingIntent(context, Destination.HOME, 593))
         }

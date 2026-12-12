@@ -116,7 +116,9 @@ internal fun UpdateSheet(repo: EscRepository, state: EscUiState, onDismiss: () -
             listOf(
                 "Only a newer esc signed with the same key is accepted. Nothing else can be installed this way.",
                 "Protection, your streak and your settings stay as they are.",
-                "If Play Protect warns, tap More details, then Install anyway."
+                "If Play Protect warns, tap More details, then Install anyway.",
+                "Some banking apps, like InstaPay, stop opening after an update from here. " +
+                    "To keep them working, update from a computer: Protection › Banking apps has the command."
             ),
             color = c.inkMuted
         )

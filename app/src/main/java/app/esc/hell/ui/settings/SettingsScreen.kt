@@ -104,6 +104,9 @@ fun SettingsScreen(
                 SettingsGroup("Faith") {
                     FaithSection(repo, state.islamicReminders)
                 }
+                SettingsGroup("Home-screen widgets") {
+                    WidgetsSection(state.islamicReminders, messenger)
+                }
                 SettingsGroup("Appearance", contentPadding = PaddingValues(EscSpacing.l)) {
                     AppearanceSection(repo, state.themePreference)
                 }

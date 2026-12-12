@@ -12,7 +12,16 @@ import app.esc.hell.core.notify.EscNotifications.AlertKind
 import app.esc.hell.core.notify.EscNotifications.ReminderType
 import app.esc.hell.core.notify.ReminderScheduler
 import app.esc.hell.core.surface.EscLaunch
+import app.esc.hell.core.platform.escRepository
+import app.esc.hell.core.surface.ActionsWidget
+import app.esc.hell.core.surface.DhikrWidget
+import app.esc.hell.core.surface.EscWidgetProvider
+import app.esc.hell.core.surface.ShieldWidget
+import app.esc.hell.core.surface.VerseWidget
+import app.esc.hell.core.surface.WeekWidget
 import app.esc.hell.core.surface.WidgetContent
+import app.esc.hell.core.surface.WidgetState
+import app.esc.hell.domain.Faith
 import app.esc.hell.core.watchdog.GuardWatchdogJob
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.ProtectionState
@@ -197,13 +206,72 @@ class BackgroundSurfacesTest {
     fun widgetText() {
         val off = WidgetContent.from(EscUiState(), now, compact = false)
         assertEquals("esc", off.count)
-        assertEquals("Protection off", off.caption)
+        assertEquals("Tap to set up", off.caption)
         val one = WidgetContent.from(active(1), now, compact = false)
         assertEquals("1", one.count)
         assertEquals("day clean", one.caption)
         val many = WidgetContent.from(active(42), now, compact = true)
         assertEquals("42", many.count)
         assertEquals("days", many.caption)
-        assertEquals("42 days clean. Opens esc.", many.spoken)
+        assertEquals("42 days clean. Tap for your best streak.", many.spoken)
+    }
+
+    @Test
+    fun widgetStreakCyclesBestAndNextMilestone() {
+        val s = active(3)
+        val best = WidgetContent.from(s, now, compact = false, view = 1)
+        assertEquals("3", best.count)
+        assertEquals("best streak", best.caption)
+        val next = WidgetContent.from(s, now, compact = false, view = 2)
+        assertEquals("4", next.count)
+        assertEquals("days to 1 week", next.caption)
+        // It wraps around, so the widget can keep counting taps.
+        assertEquals(WidgetContent.from(s, now, compact = false, view = 0), WidgetContent.from(s, now, compact = false, view = 3))
+    }
+
+    @Test
+    fun verseOffsetStartsOverEachDay() {
+        val day = 20_000L
+        assertEquals(0, WidgetState.verseOffset(app, day))
+        WidgetState.nextVerse(app, day)
+        WidgetState.nextVerse(app, day)
+        assertEquals(2, WidgetState.verseOffset(app, day))
+        assertEquals(Faith.verseOfTheDay(day + 2), WidgetState.verse(app, day))
+        assertEquals(0, WidgetState.verseOffset(app, day + 1))
+    }
+
+    /** Taps that should stay on the home screen send a broadcast; they never start esc. */
+    private fun tap(views: android.widget.RemoteViews, id: Int): android.content.Intent? {
+        val parent = android.widget.FrameLayout(app)
+        val root = views.apply(app, parent)
+        shadowOf(app).clearNextStartedActivities()
+        shadowOf(app).clearBroadcastIntents()
+        root.findViewById<android.view.View>(id).performClick()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertNull("tap opened esc", shadowOf(app).nextStartedActivity)
+        return shadowOf(app).broadcastIntents.lastOrNull()
+    }
+
+    @Test
+    fun widgetTapsActInPlace() {
+        val on = active(3)
+        assertEquals(VerseWidget.ACTION_NEXT, tap(VerseWidget.views(app, null), R.id.widget_root)?.action)
+        assertEquals(WeekWidget.ACTION_CYCLE, tap(WeekWidget.views(app, on, null, now), R.id.widget_root)?.action)
+        assertEquals(ShieldWidget.ACTION_REFRESH, tap(ShieldWidget.views(app, true, listOf(true, true, true)), R.id.widget_root)?.action)
+        assertEquals(ActionsWidget.ACTION_PLEDGE, tap(ActionsWidget.views(app, pledged = false), R.id.widget_act_checkin)?.action)
+        assertEquals(DhikrWidget.ACTION_TAP, tap(DhikrWidget.views(app), R.id.widget_dhikr_bead)?.action)
+        // Whole cards, so a tap that misses a button never falls through to the launcher opening esc.
+        assertEquals(DhikrWidget.ACTION_TAP, tap(DhikrWidget.views(app), R.id.widget_root)?.action)
+        assertEquals(WeekWidget.ACTION_CYCLE, tap(WeekWidget.views(app, EscUiState(), null, now), R.id.widget_root)?.action)
+        assertEquals(ActionsWidget.ACTION_IDLE, tap(ActionsWidget.views(app, pledged = true), R.id.widget_root)?.action)
+        assertEquals(EscWidgetProvider.ACTION_CYCLE, tap(EscWidgetProvider.render(app, on, null), android.R.id.background)?.action)
+        assertEquals(EscWidgetProvider.ACTION_CYCLE, tap(EscWidgetProvider.render(app, on, null), R.id.widget_info)?.action)
+    }
+
+    @Test
+    fun pledgeFromTheWidget() {
+        ActionsWidget().onReceive(app, android.content.Intent(app, ActionsWidget::class.java).setAction(ActionsWidget.ACTION_PLEDGE))
+        val today = java.time.LocalDate.now().toString()
+        assertTrue(app.escRepository().state.value.checkInFor(today)?.pledged == true)
     }
 }

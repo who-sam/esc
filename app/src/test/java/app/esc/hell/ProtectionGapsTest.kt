@@ -5,6 +5,8 @@ import app.esc.hell.domain.ContentFilter
 import app.esc.hell.domain.GuardReason
 import app.esc.hell.domain.GuardRepair
 import app.esc.hell.domain.HealthItem
+import app.esc.hell.domain.HealthVerdict
+import app.esc.hell.domain.HealthFix
 import app.esc.hell.domain.HealthStatus
 import app.esc.hell.domain.NetworkRules
 import app.esc.hell.domain.NetworkRules.NetworkHazardKind
@@ -182,6 +184,17 @@ class ProtectionGapsTest {
         assertEquals(HealthStatus.OPTIONAL, h[HealthItem.DNS]!!.status)
         assertNull(h[HealthItem.DNS]!!.fix)
         assertEquals(HealthStatus.FAIL, ProtectionHealth.from(device(dnsHost = null), on)[HealthItem.DNS]!!.status)
+    }
+
+    @Test
+    fun sideloadedEscWarnsAboutBankingAppsWithoutCountingAsAGap() {
+        val sideloaded = ProtectionHealth.from(device().copy(storeInstalled = false), on)
+        val row = sideloaded[HealthItem.BANKING_APPS]!!
+        assertEquals(HealthStatus.OPTIONAL, row.status)
+        assertEquals(HealthFix.BANKING_STEPS, row.fix)
+        assertEquals(HealthVerdict.FullyProtected, sideloaded.verdict)
+        assertNull(ProtectionHealth.from(device(), on)[HealthItem.BANKING_APPS])
+        assertNull(ProtectionHealth.from(device().copy(storeInstalled = null), on)[HealthItem.BANKING_APPS])
     }
 
     @Test

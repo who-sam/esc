@@ -254,6 +254,21 @@ fun Context.isPrivateDnsHost(host: String): Boolean =
  * platform has no such feature. An active device admin is always exempt: Android greys out
  * "Manage app if unused" for it, while `isAutoRevokeWhitelisted` still reads false.
  */
+/** The store Android records as esc's installer. Banking apps only trust accessibility services from it. */
+const val TRUSTED_INSTALLER = "com.android.vending"
+
+/**
+ * esc is on record as installed by Google Play ([TRUSTED_INSTALLER]). Some banking apps (InstaPay,
+ * for one) close themselves at start while an accessibility service from any other source is on.
+ * Only `adb install -i com.android.vending` sets this for a sideloaded app; esc's own updater
+ * resets it to esc. Null when it can't be read.
+ */
+fun Context.isStoreInstalled(): Boolean? = runCatching {
+    val installer = if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
+    else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
+    installer == TRUSTED_INSTALLER
+}.getOrNull()
+
 fun Context.isHibernationExempt(): Boolean? =
     if (Build.VERSION.SDK_INT < 30) null
     else if (isDeviceAdminActive()) true

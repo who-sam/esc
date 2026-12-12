@@ -107,6 +107,7 @@
     <TextView
         android:id="@+id/widget_verse"
         android:layout_width="match_parent"
+        android:background="?android:attr/selectableItemBackground"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:layout_marginEnd="8dp"

@@ -107,6 +107,7 @@ internal sealed interface ProtectionSheet {
     data object Words : ProtectionSheet
     data object DnsSteps : ProtectionSheet
     data object DeviceOwner : ProtectionSheet
+    data object BankingApps : ProtectionSheet
     data object Exit : ProtectionSheet
     data object ReplaceCode : ProtectionSheet
     data object OneTimeCodes : ProtectionSheet

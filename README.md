@@ -84,8 +84,16 @@ debugging on, a computer that has been allowed to connect can switch protection 
 ```bash
 export ANDROID_HOME=/path/to/Android/Sdk
 ./gradlew testDebugUnitTest assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install -r -i com.android.vending app/build/outputs/apk/release/app-release.apk
 ```
+
+Always install with `-i com.android.vending`. Some banking apps (InstaPay, for one) close
+themselves at start while an accessibility service from an app that wasn't installed by Google
+Play is switched on. The flag records esc as a Play install, so they accept esc's guard. Only adb
+can set it: updating esc from a file inside esc records esc as its own installer again, and the
+banking apps stop opening until esc is reinstalled with the flag. The Protection tab shows a
+"Banking apps" row with the command when this is the case. `./gradlew installDebug` and
+`installRelease` pass the flag for you.
 
 The release build is signed with the key in `keystore.properties` + `release.jks` (kept out of
 version control). Without them it falls back to the debug key, which anyone with this source tree
@@ -96,7 +104,7 @@ For development only:
 
 ```bash
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r -i com.android.vending app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Screenshot tests (Robolectric + Roborazzi) are opt-in. Render every screen in light and dark into

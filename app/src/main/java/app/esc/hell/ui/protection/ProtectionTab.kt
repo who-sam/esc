@@ -126,6 +126,7 @@ fun ProtectionTab(
                 sheet = when (fix) {
                     HealthFix.DNS_STEPS -> ProtectionSheet.DnsSteps
                     HealthFix.FULL_LOCKDOWN_SHEET -> ProtectionSheet.DeviceOwner
+                    HealthFix.BANKING_STEPS -> ProtectionSheet.BankingApps
                     else -> null
                 }
             }
@@ -195,6 +196,7 @@ fun ProtectionTab(
         ProtectionSheet.Words -> WordsSheet(repo, p, now, onNeedsApproval = askApproval, onDismiss = dismiss)
         ProtectionSheet.DnsSteps -> DnsStepsSheet(repo, p, health.device, onDismiss = dismiss)
         ProtectionSheet.DeviceOwner -> DeviceOwnerSheet(p, health, onDismiss = dismiss)
+        ProtectionSheet.BankingApps -> BankingAppsSheet(p, health, onDismiss = dismiss)
         ProtectionSheet.Exit -> ExitSheet(repo, p, onDismiss = dismiss)
         ProtectionSheet.ReplaceCode -> ReplaceCodeSheet(repo, p, onDismiss = dismiss)
         ProtectionSheet.OneTimeCodes -> OneTimeCodesSheet(repo, p, onDismiss = dismiss)

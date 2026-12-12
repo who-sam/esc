@@ -19,6 +19,7 @@ enum class HealthItem {
     VPN,
     PROXY,
     GUARD_SHORTCUT,
+    BANKING_APPS,
     FULL_LOCKDOWN
 }
 
@@ -54,7 +55,9 @@ enum class HealthFix(val label: String) {
     /** Wi-Fi settings, to set a network's proxy back to None. */
     WIFI_SETTINGS("Open Wi-Fi settings"),
     /** In-app: the full-lockdown (device owner) sheet. */
-    FULL_LOCKDOWN_SHEET("Learn more")
+    FULL_LOCKDOWN_SHEET("Learn more"),
+    /** In-app: how to reinstall esc so banking apps accept the guard. */
+    BANKING_STEPS("Show steps")
 }
 
 /** One checklist row. [title] and [detail] are neutral, user-facing text. */
@@ -219,6 +222,17 @@ data class ProtectionHealth(val checks: List<HealthCheck>, val verdict: HealthVe
                         HealthItem.GUARD_SHORTCUT, HealthStatus.ATTENTION, "Accessibility shortcut",
                         "A shortcut can switch the guard off. Remove esc from the accessibility shortcut.",
                         HealthFix.GUARD_SETTINGS
+                    )
+                )
+            }
+            if (h.storeInstalled == false) {
+                // Not a protection gap, so it never turns the verdict to "needs attention".
+                add(
+                    HealthCheck(
+                        HealthItem.BANKING_APPS, HealthStatus.OPTIONAL, "Banking apps",
+                        if (h.guardOn) "Some banking apps, like InstaPay, won't open while the guard is on, because esc wasn't installed from a store. Reinstall it from a computer to fix this."
+                        else "Some banking apps, like InstaPay, won't open once the guard is on, because esc wasn't installed from a store. Reinstall it from a computer first.",
+                        HealthFix.BANKING_STEPS
                     )
                 )
             }
