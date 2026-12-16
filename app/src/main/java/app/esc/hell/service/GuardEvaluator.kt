@@ -60,6 +60,8 @@ internal class GuardEvaluator(
     private var lastPageScanUptime = 0L
     private var lastChromeKey: String? = null
     private var lastChromeScanUptime = 0L
+    /** When the Google app came to the front (uptime), or 0 while it isn't there. */
+    private var googleUpSinceUptime = 0L
 
     /**
      * One pass over the screen.
@@ -177,9 +179,16 @@ internal class GuardEvaluator(
             return true
         }
         val blockAll = prot.effectiveBlockAllBrowsers(now)
-        val googleScreen = host.googleAppScreen()
+        val googleUp = LockdownController.GOOGLE_APP in pkgs
+        val uptime = SystemClock.uptimeMillis()
+        if (!googleUp) googleUpSinceUptime = 0L else if (googleUpSinceUptime == 0L) googleUpSinceUptime = uptime
+        val googleScreen = if (googleUp && geminiOnScreen(screen)) GEMINI_SCREEN else host.googleAppScreen()
+        // Opening Gemini passes through the Google app before Gemini draws its chat: give it a
+        // moment to show which it is before closing it as a browser.
+        val googleSettling = googleUp && uptime - googleUpSinceUptime < GOOGLE_SETTLE_MS
         pkgs.firstOrNull {
-            LockdownController.isOtherBrowser(it, host.browserPackages(), ownPackage, includeChrome = blockAll, googleScreen = googleScreen)
+            LockdownController.isOtherBrowser(it, host.browserPackages(), ownPackage, includeChrome = blockAll, googleScreen = googleScreen) &&
+                !(it == LockdownController.GOOGLE_APP && googleSettling)
         }?.let { browser ->
             val reported = closeApp(
                 Category.BROWSER, browser, GuardNotices.offTitle(host.appLabel(browser)),
@@ -188,6 +197,7 @@ internal class GuardEvaluator(
             if (reported) repository.recordTamperEvent(TamperKind.OTHER_BROWSER, host.appLabel(browser))
             return true
         }
+        if (googleSettling && blockAll) host.reevaluateIn(GOOGLE_SETTLE_MS - (uptime - googleUpSinceUptime) + 20L)
         val hazard = network.hazard() ?: return false
         pkgs.firstOrNull { it == LockdownController.CHROME || it == LockdownController.GOOGLE_APP }?.let { chrome ->
             act(Category.NETWORK, GuardAction.HOME)
@@ -195,6 +205,12 @@ internal class GuardEvaluator(
             return true
         }
         return false
+    }
+
+    /** The Google app is showing Gemini (its chat), told by a view only Gemini's screens have. */
+    private fun geminiOnScreen(screen: GuardScreen): Boolean = screen.appWindowsOf(LockdownController.GOOGLE_APP).any { w ->
+        val root = w.root ?: return@any false
+        runCatching { root.findAccessibilityNodeInfosByViewId(LockdownController.GEMINI_FRAME_ID).isNotEmpty() }.getOrDefault(false)
     }
 
     /** HOME out of [pkg]; returns true when this close was reported (not debounced). */
@@ -416,6 +432,12 @@ internal class GuardEvaluator(
         private const val PAGE_RESCAN_MS = 3_000L
         private const val SETTINGS_RESCAN_MS = 500L
         private const val IN_APP_SCAN_MS = 2_000L
+
+        /** How long the Google app gets to show Gemini before it's closed as a browser. */
+        private const val GOOGLE_SETTLE_MS = 1_500L
+
+        /** Stands for any Gemini screen once [geminiOnScreen] has seen one. */
+        private const val GEMINI_SCREEN = "com.google.android.apps.search.assistant.surfaces.voice.robin.Screen"
 
         /** Longer typed text is a message or a note, not a search. */
         const val MAX_TYPED_LENGTH = 160

@@ -191,6 +191,12 @@ object LockdownController {
     private const val GEMINI_SCREEN_PREFIX = "com.google.android.apps.search.assistant.surfaces.voice."
     private val GEMINI_SCREEN_PARTS = listOf("robin.", "deeplinks.")
 
+    /**
+     * A view only Gemini's screens have. Some of them (the overlay opened by holding the power
+     * button over Google search) report no activity name, so what's on screen decides too.
+     */
+    const val GEMINI_FRAME_ID = "$GOOGLE_APP:id/assistant_robin_content_frame"
+
     /** True when [activity] (a Google app activity class name) is one of Gemini's screens. */
     fun isGeminiScreen(activity: String?): Boolean =
         activity != null && GEMINI_SCREEN_PARTS.any { activity.startsWith(GEMINI_SCREEN_PREFIX + it) }
