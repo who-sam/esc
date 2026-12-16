@@ -1,6 +1,6 @@
 # Improvement pass: progress (updated 2026-12-12)
 
-All work below is committed on the branch `improve/redesign-hardening` (esc 3.0.0, versionCode 6; esc lock 1.0.0).
+All work below is committed on the branch `improve/redesign-hardening` (esc 3.1.0, versionCode 7; esc lock 1.0.0).
 
 ## 1. The reboot gap (done)
 
@@ -99,6 +99,6 @@ esc lock (debug build) is device owner on the Pixel 10a. `pm disable-user` didn'
 ## 3. Next steps
 1. Sign back in to Google, WhatsApp (open it), Messenger, Telegram, Huawei Health, InstaPay, Link to Windows and GitHub.
 2. Set a new friend code and turn protection on (the user decides when). Retest the reboot trick.
-3. Merge the branch into `main`. Send the friend `esc-3.0.0.apk`: it installs over 2.0 and keeps their protection on. After updating, they install esc lock from the Protection tab.
+3. Merge the branch into `main`. Send the friend `esc-3.1.0.apk` (GitHub release v3.1.0): it installs over 2.0 and keeps their protection on. After updating, they install esc lock from the Protection tab.
 4. The phone runs debug builds (USB debugging stays on). Moving it to release builds means giving up device owner in esc (protection off), reinstalling both apps, and setting device owner again with no accounts.
 5. Deferred: strings.xml extraction and an Arabic translation.
