@@ -15,6 +15,8 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import app.esc.hell.BuildConfig
+import app.esc.hell.core.friend.FriendMessenger
 import android.view.accessibility.AccessibilityEvent
 import app.esc.hell.core.platform.PhraseBookProvider
 import app.esc.hell.core.platform.escRepository
@@ -50,6 +52,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
     private lateinit var worker: Handler
     private val policyExecutor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "esc-policy") }
     private var overlayManager: BlockOverlayManager? = null
+    private lateinit var whatsApp: WhatsAppSender
 
     private val evalPending = AtomicBoolean(false)
     @Volatile private var lastEvalUptime = 0L
@@ -129,6 +132,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
         evaluator = GuardEvaluator(this, repository, network)
         PhraseBookProvider.init(applicationContext)
         overlayManager = BlockOverlayManager(this, this)
+        whatsApp = WhatsAppSender(this, worker) { returnToEsc -> leaveWhatsApp(returnToEsc) }
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -147,6 +151,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
             addDataScheme("package")
         }
         registerOnWorker(packageReceiver, pkgFilter, exported = true)
+        if (BuildConfig.DEBUG) registerOnWorker(debugReceiver, IntentFilter(DEBUG_FRIEND_SEND), exported = true)
         worker.post { refreshPackageSets() }
     }
 
@@ -181,6 +186,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
     override fun onServiceConnected() {
         super.onServiceConnected()
         isRunning = true
+        instance = this
         try {
             serviceInfo = (serviceInfo ?: AccessibilityServiceInfo()).apply {
                 eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
@@ -308,7 +314,45 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
                 lastMonotonicTickUptime = uptime
                 repository.tickMonotonic()
             }
+            // The 7-day wait message didn't go out yet (no signal, no internet): try again now and then.
+            if (repository.state.value.protection.waitNoticePending && isScreenInteractive() && !isLocked()) {
+                mainHandler.post { FriendMessenger.sendWaitNoticeIfDue(this, repository, fromApp = false) }
+            }
         }.onFailure { Log.w(TAG, "tick failed", it) }
+    }
+
+    private fun isLocked(): Boolean =
+        runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(true)
+
+    // --- Messages to the friend ---
+
+    /** Sends [text] on WhatsApp to [number] and deletes it on this side; [callback] runs on the worker. */
+    fun sendWhatsApp(pkg: String, number: String, text: String, returnToEsc: Boolean, callback: (FriendMessenger.WhatsAppResult) -> Unit) {
+        worker.post {
+            if (!whatsApp.start(pkg, number, text, returnToEsc, callback)) callback(FriendMessenger.WhatsAppResult.NOT_SENT)
+        }
+    }
+
+    private fun leaveWhatsApp(returnToEsc: Boolean) {
+        if (!returnToEsc) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            return
+        }
+        repository.beginSystemSettingsVisit(60_000L)
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (open == null || runCatching { startActivity(open) }.isFailure) performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    /** Debug builds only: `adb shell am broadcast -a app.esc.hell.DEBUG_FRIEND_SEND --es text .` sends a test message. */
+    private val debugReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val text = intent?.getStringExtra("text")?.takeIf { it.isNotEmpty() } ?: return
+            val p = repository.state.value.protection
+            // A one-off channel for the test; the saved choice doesn't change.
+            val channel = app.esc.hell.model.FriendChannel.fromName(intent.getStringExtra("channel")) ?: p.friendChannel
+            val started = FriendMessenger.send(this@EscAccessibilityService, p.copy(friendChannel = channel), FriendMessenger.Kind.TEST, text, fromApp = false)
+            Log.i(TAG, "Debug friend message started: $started")
+        }
     }
 
     // --- GuardHost ---
@@ -365,6 +409,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
 
     override fun onUnbind(intent: Intent?): Boolean {
         isRunning = false
+        if (instance === this) instance = null
         stopWork()
         overlayManager?.hide()
         return super.onUnbind(intent)
@@ -372,6 +417,8 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
 
     override fun onDestroy() {
         isRunning = false
+        if (instance === this) instance = null
+        if (BuildConfig.DEBUG) runCatching { unregisterReceiver(debugReceiver) }
         stopWork()
         runCatching { unregisterReceiver(systemReceiver) }
         runCatching { unregisterReceiver(packageReceiver) }
@@ -406,5 +453,12 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
 
         @Volatile
         var isRunning: Boolean = false
+
+        private const val DEBUG_FRIEND_SEND = "app.esc.hell.DEBUG_FRIEND_SEND"
+
+        /** The connected service, for sending WhatsApp messages to the friend. */
+        @Volatile
+        var instance: EscAccessibilityService? = null
+            private set
     }
 }

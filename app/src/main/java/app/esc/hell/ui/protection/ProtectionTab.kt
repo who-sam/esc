@@ -171,6 +171,8 @@ fun ProtectionTab(
             Section("Waiting 24 hours") { PendingChangesCard(repo, p.pendingLoosening, now) }
         }
 
+        Section("Your friend") { FriendContactCard(p, onOpen = { sheet = ProtectionSheet.FriendContact }) }
+
         if (p.active) {
             Section("Friend code") {
                 FriendCodeCard(
@@ -201,6 +203,7 @@ fun ProtectionTab(
         ProtectionSheet.Exit -> ExitSheet(repo, p, onDismiss = dismiss)
         ProtectionSheet.ReplaceCode -> ReplaceCodeSheet(repo, p, onDismiss = dismiss)
         ProtectionSheet.OneTimeCodes -> OneTimeCodesSheet(repo, p, onDismiss = dismiss)
+        ProtectionSheet.FriendContact -> FriendContactSheet(repo, p, onDismiss = dismiss)
         ProtectionSheet.Panic -> PanicSheet(repo, state, onDismiss = dismiss)
         ProtectionSheet.HowItWorks -> HowEscProtectsSheet(p, health.health, now, onDismiss = dismiss)
         is ProtectionSheet.Loosen -> LooseningSheet(

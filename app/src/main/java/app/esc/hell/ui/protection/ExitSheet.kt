@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.input.ImeAction
 import app.esc.hell.core.crypto.SecurityUtils
+import app.esc.hell.core.friend.FriendMessenger
 import app.esc.hell.data.EscRepository
 import app.esc.hell.data.PinCheck
 import app.esc.hell.model.ProtectionState
@@ -175,6 +176,7 @@ private fun VerifiedStep(repo: EscRepository, onDismiss: () -> Unit) {
 @Composable
 private fun SentenceStep(repo: EscRepository, onStarted: () -> Unit, onBack: () -> Unit) {
     val c = EscTheme.colors
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var typed by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -186,6 +188,8 @@ private fun SentenceStep(repo: EscRepository, onStarted: () -> Unit, onBack: () 
         scope.launch {
             onIo { repo.requestFallbackExit() }
             busy = false
+            // The friend hears about it right away; it can't be skipped.
+            FriendMessenger.sendWaitNoticeIfDue(context, repo, fromApp = true, force = true)
             onStarted()
         }
     }
@@ -238,8 +242,6 @@ private fun SentenceStep(repo: EscRepository, onStarted: () -> Unit, onBack: () 
 @Composable
 private fun StartedStep(repo: EscRepository, p: ProtectionState, onDismiss: () -> Unit) {
     val c = EscTheme.colors
-    val context = LocalContext.current
-    val now = repo.nowMs()
     Banner(
         "Protection stays fully on until the wait ends. You can cancel it any time on the Protection tab.",
         tone = BannerTone.INFO,
@@ -247,19 +249,18 @@ private fun StartedStep(repo: EscRepository, p: ProtectionState, onDismiss: () -
     )
     Spacer(Modifier.height(EscSpacing.l))
     Text(
-        "It can help to tell your friend. A message now makes the next 7 days easier to get through.",
+        if (p.friendPhone.isBlank()) {
+            "It can help to tell your friend. A message now makes the next 7 days easier to get through."
+        } else {
+            "esc lets your friend know, so the next 7 days are easier to get through."
+        },
         style = EscType.body,
         color = c.inkMuted
     )
+    Spacer(Modifier.height(EscSpacing.l))
+    WaitNoticeStatus(repo, p)
     Spacer(Modifier.height(EscSpacing.xl))
-    PrimaryButton(
-        "Tell my friend",
-        icon = EscIcons.Share,
-        onClick = { context.messageFriend(repo, p.friendPhone, waitMessage(p, now)) },
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(Modifier.height(EscSpacing.m))
-    SecondaryButton("Done", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+    PrimaryButton("Done", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
 }
 
 private fun normalizeSentence(s: String): String =

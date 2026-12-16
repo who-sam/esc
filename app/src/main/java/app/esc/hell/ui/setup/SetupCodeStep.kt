@@ -24,6 +24,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.esc.hell.core.crypto.SecurityUtils
+import app.esc.hell.core.friend.FriendMessenger
+import app.esc.hell.model.FriendChannel
+import app.esc.hell.ui.protection.SendToFriendButton
 import app.esc.hell.ui.theme.Banner
 import app.esc.hell.ui.theme.BannerTone
 import app.esc.hell.ui.theme.EscCard
@@ -71,26 +74,45 @@ internal fun CodeStep(env: SetupEnv, code: String?) {
             copied = false
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(EscSpacing.s)) {
-        SecondaryButton(
-            if (copied) "Copied" else "Copy",
-            onClick = {
-                context.copyText("Friend code", code, sensitive = true)
-                copied = true
-            },
-            icon = if (copied) EscIcons.Check else EscIcons.Copy,
-            modifier = Modifier.weight(1f)
+    val p = env.state.protection
+    val direct = FriendMessenger.canSendDirectly(context, p)
+    if (direct) {
+        // esc sends it itself (and on WhatsApp deletes it on this side): no copy stays on the phone.
+        SendToFriendButton(
+            repo = env.repo,
+            p = p,
+            kind = FriendMessenger.Kind.FRIEND_CODE,
+            text = "$FRIEND_CODE_MESSAGE\n\n$code",
+            shareTitle = "Send the code",
+            primary = false
         )
-        SecondaryButton(
-            "Send",
-            onClick = { context.shareText(env.repo, "Send the code", "$FRIEND_CODE_MESSAGE\n\n$code") },
-            icon = EscIcons.Share,
-            modifier = Modifier.weight(1f)
-        )
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(EscSpacing.s)) {
+            SecondaryButton(
+                if (copied) "Copied" else "Copy",
+                onClick = {
+                    context.copyText("Friend code", code, sensitive = true)
+                    copied = true
+                },
+                icon = if (copied) EscIcons.Check else EscIcons.Copy,
+                modifier = Modifier.weight(1f)
+            )
+            SecondaryButton(
+                "Send",
+                onClick = { context.shareText(env.repo, "Send the code", "$FRIEND_CODE_MESSAGE\n\n$code") },
+                icon = EscIcons.Share,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
     Spacer(Modifier.height(EscSpacing.l))
     Banner(
-        "esc can't show this code again or recover it. It keeps only a scrambled copy. If the code is lost, the only way off is the 7-day wait. Once your friend has it, delete the message on your side.",
+        "esc can't show this code again or recover it. It keeps only a scrambled copy. If the code is lost, the only way off is the 7-day wait. " +
+            when {
+                direct && p.friendChannelOrDefault == FriendChannel.WHATSAPP -> "esc deletes the message on your side once it's sent."
+                direct -> "The text message stays in your messages app: delete it there once your friend has it."
+                else -> "Once your friend has it, delete the message on your side."
+            },
         tone = BannerTone.ATTENTION
     )
 
@@ -165,24 +187,34 @@ private fun OneTimeCodes(env: SetupEnv) {
                 }
             }
             Spacer(Modifier.height(EscSpacing.m))
-            Row(horizontalArrangement = Arrangement.spacedBy(EscSpacing.s)) {
-                SecondaryButton(
-                    "Copy all",
-                    onClick = { context.copyText("One-time codes", codes.joinToString("\n"), sensitive = true) },
-                    icon = EscIcons.Copy,
-                    compact = true,
-                    modifier = Modifier.weight(1f)
+            val p = env.state.protection
+            val list = codes.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
+            if (FriendMessenger.canSendDirectly(context, p)) {
+                SendToFriendButton(
+                    repo = env.repo,
+                    p = p,
+                    kind = FriendMessenger.Kind.ONE_TIME_CODES,
+                    text = "$ONE_TIME_CODES_MESSAGE\n\n$list",
+                    shareTitle = "Send the one-time codes",
+                    primary = false
                 )
-                SecondaryButton(
-                    "Send",
-                    onClick = {
-                        val list = codes.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
-                        context.shareText(env.repo, "Send the one-time codes", "$ONE_TIME_CODES_MESSAGE\n\n$list")
-                    },
-                    icon = EscIcons.Share,
-                    compact = true,
-                    modifier = Modifier.weight(1f)
-                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(EscSpacing.s)) {
+                    SecondaryButton(
+                        "Copy all",
+                        onClick = { context.copyText("One-time codes", codes.joinToString("\n"), sensitive = true) },
+                        icon = EscIcons.Copy,
+                        compact = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SecondaryButton(
+                        "Send",
+                        onClick = { context.shareText(env.repo, "Send the one-time codes", "$ONE_TIME_CODES_MESSAGE\n\n$list") },
+                        icon = EscIcons.Share,
+                        compact = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
         Spacer(Modifier.height(EscSpacing.s))

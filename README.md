@@ -76,7 +76,13 @@ separate app, coming separately; the last combined version is tagged `combined-1
 - **Check-ins and reminders**: an optional morning pledge and evening check-in (mood, urges, a note).
   Reminders and an ongoing status notification are off until you switch them on. The alert when
   protection is paused is always on, backed by a watchdog job.
-- **Privacy**: esc has no internet permission; everything stays on the phone. esc lock has one only
+- **Messages to the friend**: the friend code, one-time codes, and a heads-up when the 7-day wait
+  starts (sent automatically, retried until it goes out). Choose text message or WhatsApp next to
+  the friend's number (locked while protection is on). A text message is sent in the background;
+  on WhatsApp the guard sends it and then deletes it on this side ("Delete for me"), so it can't be
+  deleted for everyone later.
+- **Privacy**: esc has no internet permission; everything stays on the phone except the messages to
+  the friend above. esc lock has one only
   because Android checks, from inside the app setting it, that the family DNS server answers
   before a device owner may force it; esc lock itself sends nothing. Opening esc asks for
   the phone's own unlock (fingerprint, face or screen lock), on by default. Updating esc from a file

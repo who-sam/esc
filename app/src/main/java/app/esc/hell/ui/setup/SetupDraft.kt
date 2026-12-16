@@ -1,5 +1,6 @@
 package app.esc.hell.ui.setup
 
+import app.esc.hell.model.FriendChannel
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,7 +54,8 @@ internal class SetupDraft(
     oneTimeCodes: List<String> = emptyList(),
     activated: Boolean = false,
     testBaseline: Int = -1,
-    notificationAsked: Boolean = false
+    notificationAsked: Boolean = false,
+    channel: FriendChannel = FriendChannel.WHATSAPP
 ) {
     var stepIndex by mutableIntStateOf(step)
     val step: SetupStep get() = SetupStep.at(stepIndex)
@@ -61,6 +63,8 @@ internal class SetupDraft(
     var why by mutableStateOf(why)
     var reasons by mutableStateOf(reasons)
     var phone by mutableStateOf(phone)
+    /** How esc sends the friend messages. */
+    var channel by mutableStateOf(channel)
     var pledged by mutableStateOf(pledged)
     var pledgeMode by mutableStateOf(pledgeMode)
     var typedPledge by mutableStateOf(typedPledge)
@@ -88,7 +92,10 @@ internal class SetupDraft(
                 p.whyNote.isBlank() -> SetupStep.WHY
                 else -> SetupStep.CHECKLIST
             }
-            return SetupDraft(step = start.ordinal, why = p.whyNote, reasons = p.reasons, phone = p.friendPhone)
+            return SetupDraft(
+                step = start.ordinal, why = p.whyNote, reasons = p.reasons, phone = p.friendPhone,
+                channel = p.friendChannel ?: FriendChannel.WHATSAPP
+            )
         }
 
         val Saver: Saver<SetupDraft, Any> = listSaver(
@@ -96,7 +103,7 @@ internal class SetupDraft(
                 listOf(
                     it.stepIndex, it.why, ArrayList(it.reasons), it.phone, it.pledged, it.pledgeMode.name,
                     it.typedPledge, it.readback, ArrayList(it.oneTimeCodes), it.activated, it.testBaseline,
-                    it.notificationAsked
+                    it.notificationAsked, it.channel.name
                 )
             },
             restore = {
@@ -113,7 +120,8 @@ internal class SetupDraft(
                     oneTimeCodes = it[8] as List<String>,
                     activated = it[9] as Boolean,
                     testBaseline = it[10] as Int,
-                    notificationAsked = it[11] as Boolean
+                    notificationAsked = it[11] as Boolean,
+                    channel = FriendChannel.fromName(it.getOrNull(12) as? String) ?: FriendChannel.WHATSAPP
                 )
             }
         )

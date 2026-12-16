@@ -123,12 +123,7 @@ internal fun WaitCard(
         } else {
             SecondaryButton("Use my friend's code instead", onClick = onUseCode, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(EscSpacing.xs))
-            TertiaryButton(
-                "Tell my friend",
-                icon = EscIcons.Share,
-                onClick = { context.messageFriend(repo, p.friendPhone, waitMessage(p, now)) },
-                modifier = Modifier.fillMaxWidth()
-            )
+            WaitNoticeStatus(repo, p, modifier = Modifier.fillMaxWidth())
         }
     }
 
@@ -147,8 +142,3 @@ internal fun WaitCard(
         )
     }
 }
-
-/** The neutral heads-up for the friend when the 7-day wait starts. */
-internal fun waitMessage(p: ProtectionState, now: Long): String =
-    "Heads up: I started the 7-day wait to turn off esc's protection. It ends around " +
-        "${inlineStamp(p.exitReadyAtMs(), now)}. If you can, check in with me before then."

@@ -91,6 +91,11 @@ Device check on 2026-12-10: the release build is installed on the Pixel 10a. Wel
 ## 2e. Device owner (2026-12-12)
 esc lock (debug build) is device owner on the Pixel 10a. `pm disable-user` didn't hide accounts on Android 17, so every account was removed, then `dpm set-device-owner` was retried until Android's account check caught up (about a minute). InstaPay starts normally with esc lock as device owner. With protection off, only Android's default profile restrictions are active.
 
+## 2f. Gemini and messages to the friend (2026-12-16)
+- "Close every browser" no longer closes Gemini: it runs inside the Google app, and the guard now lets the Google app's Gemini screens through (Google search still closes).
+- Messages to the friend (friend code, one-time codes, the 7-day wait heads-up) are sent by esc itself. The channel is chosen next to the friend's number (text message or WhatsApp), and is locked while protection is on once chosen. Text messages go out in the background (`SEND_SMS`). On WhatsApp the guard (`service/WhatsAppSender.kt`) opens the chat, sends, waits for the tick, then does "Delete for me", with a cover over the screen and WhatsApp kept closed during its "Undo". If WhatsApp fails, it falls back to a text message. The wait heads-up is sent when the wait starts and retried until it goes out.
+- Device-tested on the Pixel 10a with "." to the friend: WhatsApp (sent and deleted on this side) and text message (sent). Debug builds take `adb shell am broadcast -a app.esc.hell.DEBUG_FRIEND_SEND -p app.esc.hell --es text . [--es channel WHATSAPP|SMS]`.
+
 ## 3. Next steps
 1. Sign back in to Google, WhatsApp (open it), Messenger, Telegram, Huawei Health, InstaPay, Link to Windows and GitHub.
 2. Set a new friend code and turn protection on (the user decides when). Retest the reboot trick.

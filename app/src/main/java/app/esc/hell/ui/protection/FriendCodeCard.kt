@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.esc.hell.core.crypto.SecurityUtils
+import app.esc.hell.core.friend.FriendMessenger
 import app.esc.hell.data.EscRepository
 import app.esc.hell.data.PinCheck
 import app.esc.hell.model.ProtectionState
@@ -115,7 +116,7 @@ internal fun ReplaceCodeSheet(repo: EscRepository, p: ProtectionState, onDismiss
         subtitle = if (code == null) {
             "Enter the current code first. Your friend can read it to you."
         } else {
-            "Send it to your friend, then delete it on your side. esc never shows it again."
+            "Send it to your friend. esc never shows it again."
         }
     ) {
         if (code == null) {
@@ -146,23 +147,15 @@ internal fun ReplaceCodeSheet(repo: EscRepository, p: ProtectionState, onDismiss
 
         FriendCodeDisplay(code, caption = if (saved) "Saved. The old code no longer works." else "Not saved until you send or save it.")
         Spacer(Modifier.height(EscSpacing.xl))
-        PrimaryButton(
-            text = "Send to my friend",
-            icon = EscIcons.Share,
-            onClick = {
-                scope.launch {
-                    // Saved before it goes out, so the friend never holds a code esc doesn't know.
-                    if (save(code)) {
-                        context.shareText(
-                            repo,
-                            "My new esc friend code. Same deal as before: please keep it safe and only give it to me " +
-                                "if I really need protection off, not because of an urge.\n\n$code",
-                            "Send the code"
-                        )
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
+        SendToFriendButton(
+            repo = repo,
+            p = p,
+            kind = FriendMessenger.Kind.FRIEND_CODE,
+            text = "My new esc friend code. Same deal as before: please keep it safe and only give it to me " +
+                "if I really need protection off, not because of an urge.\n\n$code",
+            shareTitle = "Send the code",
+            // Saved before it goes out, so the friend never holds a code esc doesn't know.
+            beforeSend = { save(code) }
         )
         Spacer(Modifier.height(EscSpacing.m))
         SecondaryButton(

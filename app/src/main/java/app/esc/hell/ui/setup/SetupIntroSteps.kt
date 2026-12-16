@@ -15,6 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import app.esc.hell.core.friend.FriendMessenger
+import app.esc.hell.model.FriendChannel
+import app.esc.hell.ui.protection.channelNote
+import app.esc.hell.ui.protection.rememberResumeTick
+import app.esc.hell.ui.protection.rememberSmsPermission
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +95,7 @@ internal fun WelcomeStep() {
         }
         Spacer(Modifier.height(EscSpacing.s))
         Text(
-            "No account and no internet permission. Your why, your streak and your codes never leave this phone.",
+            "No account and no internet permission. Your why and your streak never leave this phone. Only the messages for your friend go out, to the number you give.",
             style = EscType.bodySmall,
             color = c.inkMuted
         )
@@ -150,8 +161,36 @@ internal fun WhyStep(draft: SetupDraft) {
         label = "Friend's phone number",
         keyboardType = KeyboardType.Phone,
         imeAction = ImeAction.Done,
-        supportingText = "For a quick call or text from the urge screen. It stays on this phone."
+        supportingText = "With the country code, like +20. esc sends your friend the codes, and a heads-up if you " +
+            "start the 7-day wait. Also for a quick call from the urge screen."
     )
+    if (draft.phone.isNotBlank()) {
+        val context = LocalContext.current
+        val tick = rememberResumeTick()
+        var smsGranted by remember { mutableStateOf(FriendMessenger.smsAllowed(context)) }
+        LaunchedEffect(tick) { smsGranted = FriendMessenger.smsAllowed(context) }
+        val askSms = rememberSmsPermission { smsGranted = FriendMessenger.smsAllowed(context) }
+        Spacer(Modifier.height(EscSpacing.l))
+        Text("Send messages by", style = EscType.label, color = EscTheme.colors.inkMuted)
+        Spacer(Modifier.height(EscSpacing.s))
+        SegmentedControl(
+            options = FriendChannel.entries.toList(),
+            selected = draft.channel,
+            onSelect = { draft.channel = it },
+            label = { it.label }
+        )
+        Spacer(Modifier.height(EscSpacing.s))
+        Text(channelNote(draft.channel), style = EscType.bodySmall, color = EscTheme.colors.inkMuted)
+        if (!smsGranted) {
+            Spacer(Modifier.height(EscSpacing.m))
+            Banner(
+                if (draft.channel == FriendChannel.SMS) "esc needs permission to send text messages." else "Allow text messages too, for when WhatsApp doesn't work.",
+                tone = if (draft.channel == FriendChannel.SMS) BannerTone.ATTENTION else BannerTone.INFO,
+                actionLabel = "Allow",
+                onAction = askSms
+            )
+        }
+    }
 }
 
 // -------------------------------------------------------------------------------------------------

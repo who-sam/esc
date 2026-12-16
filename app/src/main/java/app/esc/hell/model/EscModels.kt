@@ -253,6 +253,18 @@ data class LooseningRequest(
     }
 }
 
+/** How esc sends messages to the friend. */
+enum class FriendChannel(val label: String) {
+    /** A text message, sent by esc in the background. It stays in the phone's messages app. */
+    SMS("Text message"),
+    /** WhatsApp: esc sends it, then deletes it on this side ("Delete for me"). */
+    WHATSAPP("WhatsApp");
+
+    companion object {
+        fun fromName(name: String?): FriendChannel? = entries.firstOrNull { it.name == name }
+    }
+}
+
 /** The quitting side of esc: always-on content protection plus streak tracking. */
 data class ProtectionState(
     val active: Boolean = false,
@@ -279,8 +291,12 @@ data class ProtectionState(
     val socialKeptOpen: Set<String> = emptySet(),
     /** Panic switch: every extra lock counts as on until this wall-clock time. Can only be extended. */
     val panicUntilMs: Long = 0L,
-    /** The friend's phone number for "Call my friend" / "Tell my friend", or blank. */
+    /** The friend's phone number for "Call my friend" and the messages esc sends them, or blank. */
     val friendPhone: String = "",
+    /** How esc sends the friend messages, or null when not chosen yet (SMS until then). Locked while on. */
+    val friendChannel: FriendChannel? = null,
+    /** The [exitRequestedAtMs] the friend was last told about; the 7-day wait message is due while it differs. */
+    val waitNoticeForMs: Long = 0L,
     /** Extra reasons shown on the urge screen, besides [whyNote]. User text. */
     val reasons: List<String> = emptyList(),
     /** Unused one-time codes left. */
@@ -299,6 +315,12 @@ data class ProtectionState(
     val monotonicCheckedAtMs: Long = 0L
 ) {
     val exitPending: Boolean get() = exitRequestedAtMs > 0L
+
+    /** The running 7-day wait still has to be sent to the friend. */
+    val waitNoticePending: Boolean get() = exitPending && friendPhone.isNotBlank() && waitNoticeForMs != exitRequestedAtMs
+
+    /** The channel in use: SMS until one is chosen. */
+    val friendChannelOrDefault: FriendChannel get() = friendChannel ?: FriendChannel.SMS
 
     /** The monotonic counter projected to [now], or null when it was never ticked. */
     fun monotonicNowMs(now: Long = System.currentTimeMillis()): Long? =

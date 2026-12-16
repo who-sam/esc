@@ -86,7 +86,7 @@ private fun PrivacyCard() {
                 Spacer(Modifier.height(EscSpacing.xs))
                 BulletList(
                     listOf(
-                        "esc has no internet permission, so Android itself stops it from sending anything.",
+                        "esc has no internet permission. The only thing it sends is your messages to your friend: as a text message, or on WhatsApp through WhatsApp itself.",
                         "No account, no ads, no tracking.",
                         "Your streak, notes and codes are stored only in esc's private storage."
                     )

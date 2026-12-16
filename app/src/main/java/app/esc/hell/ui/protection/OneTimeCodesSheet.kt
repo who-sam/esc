@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import app.esc.hell.core.crypto.SecurityUtils
+import app.esc.hell.core.friend.FriendMessenger
 import app.esc.hell.data.EscRepository
 import app.esc.hell.data.PinCheck
 import app.esc.hell.model.ProtectionState
@@ -134,22 +135,20 @@ internal fun OneTimeCodesSheet(repo: EscRepository, p: ProtectionState, onDismis
         Spacer(Modifier.height(EscSpacing.xl))
         val text = "esc one-time codes. Each one works once and approves 15 minutes of changes. " +
             "Please only give me one if the change makes sense, not because of an urge.\n\n" + shown.joinToString("\n")
-        PrimaryButton(
-            text = "Send to my friend",
-            icon = EscIcons.Share,
-            onClick = { context.shareText(repo, text, "Send the codes") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(EscSpacing.m))
-        SecondaryButton(
-            text = if (copied) "Copied" else "Copy all",
-            icon = if (copied) EscIcons.Check else EscIcons.Copy,
-            onClick = {
-                clipboard.setText(AnnotatedString(text))
-                copied = true
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
+        SendToFriendButton(repo, p, FriendMessenger.Kind.ONE_TIME_CODES, text, shareTitle = "Send the codes")
+        // When esc sends them itself, no copy is left on the phone: no copying either.
+        if (!FriendMessenger.canSendDirectly(context, p)) {
+            Spacer(Modifier.height(EscSpacing.m))
+            SecondaryButton(
+                text = if (copied) "Copied" else "Copy all",
+                icon = if (copied) EscIcons.Check else EscIcons.Copy,
+                onClick = {
+                    clipboard.setText(AnnotatedString(text))
+                    copied = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Spacer(Modifier.height(EscSpacing.m))
         SecondaryButton(text = "Done", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
     }

@@ -118,7 +118,7 @@ internal fun ChecklistStep(env: SetupEnv) {
                 tone = tone(guard, StatusTone.ALERT),
                 stateLabel = word(guard, "Off", "On"),
                 detail = if (guard == true) "Closes blocked sites and searches as you type."
-                else "Android's accessibility service. It reads what's on screen only to spot blocked pages, search boxes and settings that would switch esc off. Nothing it reads is saved, and esc has no internet permission.",
+                else "Android's accessibility service. It reads what's on screen only to spot blocked pages, search boxes and settings that would switch esc off. It also sends your messages to your friend on WhatsApp. Nothing it reads is saved, and esc has no internet permission.",
                 actionLabel = if (guard == false) "Turn on" else null,
                 onAction = if (guard == false) ({ fix(HealthFix.GUARD_SETTINGS) }) else null
             )

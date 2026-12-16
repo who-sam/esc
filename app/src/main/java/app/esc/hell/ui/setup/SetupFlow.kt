@@ -156,10 +156,12 @@ internal fun SetupWizard(
             val why = draft.why.trim()
             val reasons = draft.reasons
             val phone = draft.phone
+            val channel = draft.channel
             env.write {
                 setWhyNote(why)
                 setReasons(reasons)
                 setFriendPhone(phone)
+                if (phone.isNotBlank()) setFriendChannel(channel)
             }
             go(SetupStep.PLEDGE)
         }

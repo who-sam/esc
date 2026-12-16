@@ -6,6 +6,7 @@ import app.esc.hell.core.platform.deviceProtectedContext
 import app.esc.hell.model.CheckIn
 import app.esc.hell.model.DailyStat
 import app.esc.hell.model.DnsFilter
+import app.esc.hell.model.FriendChannel
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.LifetimeTotals
 import app.esc.hell.model.LooseningRequest
@@ -105,6 +106,8 @@ class EscStorage(private val prefs: SharedPreferences) {
             socialKeptOpen = prefs.getStringSet(KEY_PROT_SOCIAL_OPEN, emptySet())?.toSet() ?: emptySet(),
             panicUntilMs = prefs.getLong(KEY_PROT_PANIC_UNTIL, 0L),
             friendPhone = prefs.getString(KEY_PROT_FRIEND_PHONE, "") ?: "",
+            friendChannel = FriendChannel.fromName(prefs.getString(KEY_PROT_FRIEND_CHANNEL, null)),
+            waitNoticeForMs = prefs.getLong(KEY_PROT_WAIT_NOTICE_FOR, 0L),
             reasons = EscJson.decodeStrings(prefs.getString(KEY_PROT_REASONS, null)),
             oneTimeCodesLeft = getOneTimeCodeHashes().size,
             looseWindowUntilMs = prefs.getLong(KEY_PROT_LOOSE_UNTIL, 0L),
@@ -134,6 +137,8 @@ class EscStorage(private val prefs: SharedPreferences) {
             .putStringSet(KEY_PROT_SOCIAL_OPEN, p.socialKeptOpen)
             .putLong(KEY_PROT_PANIC_UNTIL, p.panicUntilMs)
             .putString(KEY_PROT_FRIEND_PHONE, p.friendPhone)
+            .putString(KEY_PROT_FRIEND_CHANNEL, p.friendChannel?.name)
+            .putLong(KEY_PROT_WAIT_NOTICE_FOR, p.waitNoticeForMs)
             .putString(KEY_PROT_REASONS, EscJson.encodeStrings(p.reasons))
             .putLong(KEY_PROT_LOOSE_UNTIL, p.looseWindowUntilMs)
             .putString(KEY_PROT_LOOSENING, EscJson.encodeLoosening(p.pendingLoosening))
@@ -294,6 +299,8 @@ class EscStorage(private val prefs: SharedPreferences) {
         private const val KEY_PROT_SOCIAL_OPEN = "prot_social_kept_open"
         private const val KEY_PROT_PANIC_UNTIL = "prot_panic_until"
         private const val KEY_PROT_FRIEND_PHONE = "prot_friend_phone"
+        private const val KEY_PROT_FRIEND_CHANNEL = "prot_friend_channel"
+        private const val KEY_PROT_WAIT_NOTICE_FOR = "prot_wait_notice_for"
         private const val KEY_PROT_REASONS = "prot_reasons"
         private const val KEY_PROT_LOOSE_UNTIL = "prot_loose_until"
         private const val KEY_PROT_LOOSENING = "prot_pending_loosening"

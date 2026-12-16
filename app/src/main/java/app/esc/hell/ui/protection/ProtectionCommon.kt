@@ -115,6 +115,7 @@ internal sealed interface ProtectionSheet {
     data object Exit : ProtectionSheet
     data object ReplaceCode : ProtectionSheet
     data object OneTimeCodes : ProtectionSheet
+    data object FriendContact : ProtectionSheet
     data object Panic : ProtectionSheet
     data object HowItWorks : ProtectionSheet
 
@@ -221,16 +222,6 @@ internal fun Context.shareText(repo: EscRepository, text: String, chooserTitle: 
     repo.beginSystemSettingsVisit(180_000L)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     runCatching { startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
-
-/** A prefilled text message to [phone], or the share sheet when there is no number or no SMS app. */
-internal fun Context.messageFriend(repo: EscRepository, phone: String, text: String) {
-    if (phone.isBlank()) return shareText(repo, text, "Tell my friend")
-    repo.beginSystemSettingsVisit(180_000L)
-    val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))
-        .putExtra("sms_body", text)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { startActivity(sms) }.onFailure { shareText(repo, text, "Tell my friend") }
 }
 
 /** A timeline stamp for use mid-sentence: "today 2:28 PM", "Dec 14 6:28 AM". */

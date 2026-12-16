@@ -96,7 +96,7 @@ internal fun PrivacySection(
     Hairline()
     ListRow(
         title = "Everything stays on this phone",
-        subtitle = "esc has no internet permission. Your streak, notes and codes never leave the phone.",
+        subtitle = "esc has no internet permission. Your streak and notes never leave the phone. Codes and the 7-day wait heads-up go only to your friend.",
         leading = {
             Icon(EscIcons.ShieldCheck, contentDescription = null, tint = EscTheme.colors.inkMuted, modifier = Modifier.size(22.dp))
         }

@@ -6,6 +6,7 @@ import app.esc.hell.domain.SocialMedia
 import app.esc.hell.model.DnsFilter
 import app.esc.hell.model.EscUiState
 import app.esc.hell.model.ExtraLock
+import app.esc.hell.model.FriendChannel
 import app.esc.hell.model.LooseningChange
 import app.esc.hell.model.LooseningRequest
 import app.esc.hell.model.ProtectionState
@@ -390,9 +391,24 @@ class EscRepository private constructor(
 
     fun setWhyNote(note: String) = updateProtection { it.copy(whyNote = note.take(600)) }
 
-    /** The friend's number: digits, spaces, `+ - ( )` only, at most 32 characters. Blank clears it. */
-    fun setFriendPhone(phone: String) =
-        updateProtection { it.copy(friendPhone = phone.filter { c -> c.isDigit() || c in "+-() " }.trim().take(32)) }
+    /**
+     * The friend's number: digits, spaces, `+ - ( )` only, at most 32 characters. Blank clears it.
+     * While protection is on it can only be added, not changed: a new number would dodge the messages.
+     */
+    fun setFriendPhone(phone: String) = updateProtection {
+        val clean = phone.filter { c -> c.isDigit() || c in "+-() " }.trim().take(32)
+        if (canChangeFriendPhone(it)) it.copy(friendPhone = clean) else it
+    }
+
+    /** How esc sends the friend messages. While protection is on it can only be chosen once. */
+    fun setFriendChannel(channel: FriendChannel) = updateProtection {
+        if (canChangeFriendChannel(it)) it.copy(friendChannel = channel) else it
+    }
+
+    /** The friend has been told about the 7-day wait that started at [exitRequestedAtMs]. */
+    fun markWaitNoticeSent(exitRequestedAtMs: Long) = updateProtection {
+        if (it.exitRequestedAtMs == exitRequestedAtMs) it.copy(waitNoticeForMs = exitRequestedAtMs) else it
+    }
 
     /** Extra reasons: trimmed, blanks and duplicates dropped, at most 10 of 300 characters each. */
     fun setReasons(reasons: List<String>) = updateProtection {
@@ -445,6 +461,9 @@ class EscRepository private constructor(
     }
 
     companion object {
+        fun canChangeFriendPhone(p: ProtectionState): Boolean = !p.active || p.friendPhone.isBlank()
+        fun canChangeFriendChannel(p: ProtectionState): Boolean = !p.active || p.friendChannel == null
+
         /** D2: a secure screen lock is required to start protection. */
         const val REQUIRE_SECURE_LOCK = true
 
