@@ -154,10 +154,6 @@ object FriendMessenger {
         }
     }
 
-    fun clearStatus() {
-        if (!isBusy) _status.value = Status.Idle
-    }
-
     private fun finish(status: Status, onDone: ((Boolean) -> Unit)?) {
         Log.i(TAG, "Friend message: $status")
         _status.value = status

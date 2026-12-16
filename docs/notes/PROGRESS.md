@@ -1,6 +1,6 @@
-# Improvement pass: progress (updated 2026-12-12)
+# Improvement pass: progress (updated 2026-12-17)
 
-All work below is committed on the branch `improve/redesign-hardening` (esc 3.1.0, versionCode 7; esc lock 1.0.0).
+All work below is merged into `main` (esc 3.1.0, versionCode 7; esc lock 1.0.0), released on GitHub as v3.1.0.
 
 ## 1. The reboot gap (done)
 
@@ -18,7 +18,7 @@ All work below is committed on the branch `improve/redesign-hardening` (esc 3.1.
 
 ## 2. Big improvement pass (built and reviewed)
 
-The plan and the user's final decisions are in `docs/IMPROVEMENT-PLAN.md`, in the "USER DECISIONS (FINAL)" section.
+The plan and the user's final decisions are in `docs/notes/IMPROVEMENT-PLAN.md`, in the "USER DECISIONS (FINAL)" section.
 
 **Decisions:**
 - **Device owner adds:** blocks on network reset and language change, and automatic time is required. Other apps' accessibility services are NOT blocked.
@@ -96,9 +96,14 @@ esc lock (debug build) is device owner on the Pixel 10a. `pm disable-user` didn'
 - Messages to the friend (friend code, one-time codes, the 7-day wait heads-up) are sent by esc itself. The channel is chosen next to the friend's number (text message or WhatsApp), and is locked while protection is on once chosen. Text messages go out in the background (`SEND_SMS`). On WhatsApp the guard (`service/WhatsAppSender.kt`) opens the chat, sends, waits for the tick, then does "Delete for me", with a cover over the screen and WhatsApp kept closed during its "Undo". If WhatsApp fails, it falls back to a text message. The wait heads-up is sent when the wait starts and retried until it goes out.
 - Device-tested on the Pixel 10a with "." to the friend: WhatsApp (sent and deleted on this side) and text message (sent). Debug builds take `adb shell am broadcast -a app.esc.hell.DEBUG_FRIEND_SEND -p app.esc.hell --es text . [--es channel WHATSAPP|SMS]`.
 
+## 2g. Release and docs (2026-12-17)
+- GitHub release v3.1.0 with `esc-3.1.0.apk` and `esc-lock-1.0.0.apk` (release key), public.
+- README rewritten for people using esc, with screenshots in `docs/screenshots/`. `docs/HOW-BLOCKING-WORKS.md` explains each layer; build details are in `docs/DEVELOPMENT.md`; planning notes moved to `docs/notes/`.
+- `improve/redesign-hardening` merged into `main`.
+
 ## 3. Next steps
-1. Sign back in to Google, WhatsApp (open it), Messenger, Telegram, Huawei Health, InstaPay, Link to Windows and GitHub.
-2. Set a new friend code and turn protection on (the user decides when). Retest the reboot trick.
-3. Merge the branch into `main`. Send the friend `esc-3.1.0.apk` (GitHub release v3.1.0): it installs over 2.0 and keeps their protection on. After updating, they install esc lock from the Protection tab.
-4. The phone runs debug builds (USB debugging stays on). Moving it to release builds means giving up device owner in esc (protection off), reinstalling both apps, and setting device owner again with no accounts.
+1. On the test phone: Protection → Your friend → choose WhatsApp (locks once saved while protection is on).
+2. Make new one-time codes: the old ones are still readable in a quoted WhatsApp reply.
+3. The phone runs debug builds (USB debugging stays on). Moving it to release builds means giving up device owner in esc (protection off), reinstalling both apps, and setting device owner again with no accounts.
+4. The breathing screen's screenshot test (`MomentsShots.b_urgeBreathe`) hangs under Robolectric; the full screenshot run doesn't finish until it's fixed.
 5. Deferred: strings.xml extraction and an Arabic translation.

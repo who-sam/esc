@@ -15,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.esc.hell.data.EscRepository
@@ -29,12 +28,10 @@ import app.esc.hell.ui.theme.EscType
 import app.esc.hell.ui.theme.ListRow
 import app.esc.hell.ui.theme.PrimaryButton
 import app.esc.hell.ui.theme.SecondaryButton
-import app.esc.hell.ui.theme.TertiaryButton
 import app.esc.hell.ui.theme.TickDial
 import app.esc.hell.ui.theme.withFontScaleCap
 import app.esc.hell.util.formatDurationForSpeech
 import app.esc.hell.util.formatLongDuration
-import app.esc.hell.util.formatTimelineStamp
 import kotlinx.coroutines.launch
 
 /** A quiet row at the bottom of the tab. The way off is there, but it doesn't call out. */
@@ -61,7 +58,6 @@ internal fun WaitCard(
     onUseCode: () -> Unit
 ) {
     val c = EscTheme.colors
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmOff by rememberSaveable { mutableStateOf(false) }
     // A finished wait only opens the off switch for a while; then it closes again.

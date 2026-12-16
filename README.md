@@ -31,6 +31,8 @@ something that helps.
 - 📈 **Tracks your progress**: your streak (with a plant that grows), milestones, a calendar of clean
   days, and what has helped you most.
 
+Want to know exactly how each part works? Read **[How esc's blocking works](docs/HOW-BLOCKING-WORKS.md)**.
+
 ## Install
 
 1. On the phone, open the **[latest release](https://github.com/who-sam/esc/releases/latest)** and
@@ -143,4 +145,5 @@ The app's own screens are in English for now.
 
 ---
 
-esc is free and open source. Building it yourself? See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+esc is free and open source. How each layer works: [docs/HOW-BLOCKING-WORKS.md](docs/HOW-BLOCKING-WORKS.md).
+Building it yourself? See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
