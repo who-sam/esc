@@ -1,6 +1,6 @@
 # Improvement pass: progress (updated 2026-12-17)
 
-All work below is merged into `main` (esc 3.1.0, versionCode 7; esc lock 1.0.0), released on GitHub as v3.1.0.
+All work below is merged into `main` (esc 3.1.1, versionCode 8; esc lock 1.0.0), released on GitHub as v3.1.1.
 
 ## 1. The reboot gap (done)
 
