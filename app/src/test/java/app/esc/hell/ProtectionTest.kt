@@ -169,6 +169,19 @@ class ProtectionTest {
     }
 
     @Test
+    fun geminiStaysOpenWhenEveryBrowserIsClosed() {
+        val google = LockdownController.GOOGLE_APP
+        val gemini = "com.google.android.apps.search.assistant.surfaces.voice.robin.main.MainActivity"
+        val handOff = "com.google.android.apps.search.assistant.surfaces.voice.deeplinks.handlers.gateway.impl.MainAssistantDeeplinkAnimated"
+        val search = "com.google.android.googlequicksearchbox.SearchActivity"
+        assertFalse(LockdownController.isOtherBrowser(google, emptySet(), "app.esc.hell", includeChrome = true, googleScreen = gemini))
+        assertFalse(LockdownController.isOtherBrowser(google, emptySet(), "app.esc.hell", includeChrome = true, googleScreen = handOff))
+        assertTrue(LockdownController.isOtherBrowser(google, emptySet(), "app.esc.hell", includeChrome = true, googleScreen = search))
+        assertTrue(LockdownController.isOtherBrowser(google, emptySet(), "app.esc.hell", includeChrome = true, googleScreen = null))
+        assertFalse(LockdownController.isGeminiScreen("com.google.android.apps.search.assistant.surfaces.voice.robinhood.X"))
+    }
+
+    @Test
     fun installPromptBlockedOnlyWhenStoresAreClosed() {
         val install = listOf("Chrome Beta", "Do you want to install this app?", "Cancel", "Install")
         val update = listOf("esc", "Do you want to update this app?", "Cancel", "Update")

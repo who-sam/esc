@@ -30,7 +30,7 @@ separate app, coming separately; the last combined version is tagged `combined-1
     notice that says how to fix it.
   - Chrome is the only browser: other browsers, hidden spaces and app clones are closed on sight.
     Chrome's Incognito and custom secure-DNS pages are blocked, in any language.
-  - Extra locks, optional: close every browser (Chrome and the Google app too), close app stores
+  - Extra locks, optional: close every browser (Chrome and Google search too; Gemini stays open), close app stores
     (Google Play, other stores and the "install this app?" prompt), and close social media (X,
     Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and similar apps, plus their sites in
     Chrome; WhatsApp, Messenger and Discord stay open). Under "Choose apps" each platform (app and

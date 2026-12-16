@@ -32,6 +32,8 @@ internal interface GuardHost {
     fun buzz(durationMs: Long)
     fun appLabel(pkg: String): String
     fun browserPackages(): Set<String>
+    /** The Google app's last activity in front, or null when none was seen yet. */
+    fun googleAppScreen(): String?
     /** The phone's default messages and phone apps: typing there is never checked. */
     fun personalPackages(): Set<String>
     fun reevaluateIn(delayMs: Long)
@@ -175,7 +177,10 @@ internal class GuardEvaluator(
             return true
         }
         val blockAll = prot.effectiveBlockAllBrowsers(now)
-        pkgs.firstOrNull { LockdownController.isOtherBrowser(it, host.browserPackages(), ownPackage, includeChrome = blockAll) }?.let { browser ->
+        val googleScreen = host.googleAppScreen()
+        pkgs.firstOrNull {
+            LockdownController.isOtherBrowser(it, host.browserPackages(), ownPackage, includeChrome = blockAll, googleScreen = googleScreen)
+        }?.let { browser ->
             val reported = closeApp(
                 Category.BROWSER, browser, GuardNotices.offTitle(host.appLabel(browser)),
                 GuardNotices.browserText(browser, blockAll, panic && !prot.blockAllBrowsers)

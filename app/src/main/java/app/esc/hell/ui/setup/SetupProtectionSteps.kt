@@ -136,7 +136,7 @@ internal fun DnsStep(env: SetupEnv) {
 // -------------------------------------------------------------------------------------------------
 
 private fun ExtraLock.subtitle(): String = when (this) {
-    ExtraLock.ALL_BROWSERS -> "Close Chrome and the Google app too, so no browser opens at all."
+    ExtraLock.ALL_BROWSERS -> "Close Chrome and Google search too, so no browser opens at all. Gemini stays open."
     ExtraLock.APP_STORES -> "Google Play and other stores, and installing downloaded apps."
     ExtraLock.SOCIAL_MEDIA -> "X, Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and more, apps and sites."
 }

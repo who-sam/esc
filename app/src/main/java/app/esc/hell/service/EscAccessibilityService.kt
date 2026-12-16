@@ -57,6 +57,9 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
     @Volatile private var chromeChanged = false
     @Volatile private var browserPackages: Set<String> = emptySet()
     @Volatile private var personalPackages: Set<String> = emptySet()
+    @Volatile private var googleAppScreen: String? = null
+    /** Google app class names already checked: true when the class is one of its activities. Main thread only. */
+    private val googleActivityCache = HashMap<String, Boolean>()
     @Volatile private var fastWatch = true
     private var lastMonotonicTickUptime = 0L
 
@@ -167,6 +170,8 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
 
     override fun browserPackages(): Set<String> = browserPackages
 
+    override fun googleAppScreen(): String? = googleAppScreen
+
     override fun personalPackages(): Set<String> = personalPackages
 
     private fun syncLockdownAsync() {
@@ -227,6 +232,7 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
         when (type) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 if (pkg == LockdownController.CHROME) chromeChanged = true
+                if (pkg == LockdownController.GOOGLE_APP) noteGoogleAppScreen(event.className?.toString())
                 requestEvaluation(immediate = true)
             }
 
@@ -251,6 +257,21 @@ class EscAccessibilityService : AccessibilityService(), OverlayActionListener, G
                 }
             }
         }
+    }
+
+    /**
+     * Remembers which Google app activity is in front, so its Gemini screens can stay open while every
+     * browser is closed. Dialogs and popups also send window events: only real activities count.
+     */
+    private fun noteGoogleAppScreen(className: String?) {
+        if (className.isNullOrBlank()) return
+        val isActivity = googleActivityCache.getOrPut(className) {
+            if (googleActivityCache.size > 200) googleActivityCache.clear()
+            runCatching {
+                packageManager.getActivityInfo(android.content.ComponentName(LockdownController.GOOGLE_APP, className), 0)
+            }.isSuccess
+        }
+        if (isActivity) googleAppScreen = className
     }
 
     /** Coalesces bursts of events into at most one evaluation per [MIN_EVAL_GAP_MS]. */

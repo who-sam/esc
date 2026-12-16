@@ -183,6 +183,17 @@ object LockdownController {
     private val NOT_WEB_HINTS = listOf("file", "explorer", "photo", "music", "media", "gallery", "document", "manager")
 
     const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+
+    /**
+     * Gemini's screens inside the Google app: the Gemini app (com.google.android.apps.bard) is only
+     * a shell that opens these. "robin" is Gemini's own screens; "deeplinks" is the hand-off the shell opens first.
+     */
+    private const val GEMINI_SCREEN_PREFIX = "com.google.android.apps.search.assistant.surfaces.voice."
+    private val GEMINI_SCREEN_PARTS = listOf("robin.", "deeplinks.")
+
+    /** True when [activity] (a Google app activity class name) is one of Gemini's screens. */
+    fun isGeminiScreen(activity: String?): Boolean =
+        activity != null && GEMINI_SCREEN_PARTS.any { activity.startsWith(GEMINI_SCREEN_PREFIX + it) }
     const val PLAY_STORE = "com.android.vending"
 
     /** App stores, closed when the user chooses to block them (Google Play first). */
@@ -207,11 +218,22 @@ object LockdownController {
         "com.parallel.space.lite", "com.ludashi.dualspace", "multiple.accounts.multi.space"
     )
 
-    /** True for any browser other than Chrome (by link query result, known list or package name), or a hidden-space app. */
-    fun isOtherBrowser(pkg: String, linkBrowsers: Set<String>, ownPackage: String, includeChrome: Boolean = false): Boolean {
+    /**
+     * True for any browser other than Chrome (by link query result, known list or package name), or a hidden-space app.
+     * [googleScreen] is the Google app's current activity, when known: its Gemini screens stay open.
+     */
+    fun isOtherBrowser(
+        pkg: String,
+        linkBrowsers: Set<String>,
+        ownPackage: String,
+        includeChrome: Boolean = false,
+        googleScreen: String? = null
+    ): Boolean {
         if (pkg == ownPackage) return false
         // With no browser allowed, the Google app goes too: its search results open pages inside it.
-        if (pkg == CHROME || pkg == GOOGLE_APP) return includeChrome
+        // Gemini runs inside the Google app as well; it's a chat app like any other, so it stays.
+        if (pkg == GOOGLE_APP) return includeChrome && !isGeminiScreen(googleScreen)
+        if (pkg == CHROME) return includeChrome
         if (pkg in linkBrowsers || pkg in KNOWN_BROWSERS || pkg in HIDDEN_SPACE_APPS) return true
         val p = pkg.lowercase()
         return BROWSER_NAME_HINTS.any { p.contains(it) } &&

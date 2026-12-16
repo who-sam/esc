@@ -113,7 +113,7 @@ internal fun SocialChoiceRow(p: ProtectionState, onClick: () -> Unit) {
 }
 
 private fun ExtraLock.subtitle(on: Boolean): String = when (this) {
-    ExtraLock.ALL_BROWSERS -> if (on) "On. Chrome and the Google app close too." else "Close Chrome and the Google app too, so no browser opens at all."
+    ExtraLock.ALL_BROWSERS -> if (on) "On. Chrome and Google search close too. Gemini stays open." else "Close Chrome and Google search too, so no browser opens at all. Gemini stays open."
     ExtraLock.APP_STORES -> if (on) "On. Google Play, other stores and app installs." else "Google Play and other stores, and installing downloaded apps."
     ExtraLock.SOCIAL_MEDIA -> if (on) "On. The apps and their sites." else "X, Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and more, apps and sites."
 }
@@ -126,7 +126,7 @@ private fun ExtraLock.confirmTitle(): String = when (this) {
 
 private fun ExtraLock.confirmText(): String = when (this) {
     ExtraLock.ALL_BROWSERS ->
-        "Chrome and the Google app close on sight too, and so do links other apps open in Chrome (some sign-in pages, for example). Apps keep working."
+        "Chrome and Google search close on sight too, and so do links other apps open in Chrome (some sign-in pages, for example). Gemini and other apps keep working."
     ExtraLock.APP_STORES ->
         "Google Play and other stores close on sight, and so does installing a downloaded app. Your apps keep working and updating in the background, " +
             "but purchases inside apps may not open. esc itself can still be updated from Settings."
