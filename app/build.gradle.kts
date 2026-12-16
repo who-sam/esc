@@ -43,7 +43,7 @@ android {
     }
 
     // Record esc as a Play Store install: some banking apps refuse to start while an accessibility
-    // service from any other installer is on. Only adb can set this; see README "Build & Install".
+    // service from any other installer is on. Only adb can set this; see docs/DEVELOPMENT.md.
     installation {
         installOptions += listOf("-i", "com.android.vending")
     }

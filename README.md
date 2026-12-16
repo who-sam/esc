@@ -1,143 +1,146 @@
-# esc — escape from hell
+# esc
 
-An Android app for quitting. esc keeps it off the phone, keeps the filter from being switched off on
-impulse, and helps you ride out urges. The off switch is a code held by a friend.
+**An Android app that helps you quit, and makes it hard to undo on a bad day.**
 
-Focus features (app locks, focus sessions, schedules) used to live here. They are moving to a
-separate app, coming separately; the last combined version is tagged `combined-1.1.2`.
+esc closes blocked sites and searches all over your phone, stops you from switching it off on
+impulse, and gives the off switch to a friend you trust. When an urge hits, it's one tap away from
+something that helps.
 
-## Features
+**[⬇ Download the latest version](https://github.com/who-sam/esc/releases/latest)** · free · Android 8 or newer
 
-- **Setup in one place**: one guided wizard covers your reasons, a pledge, the permissions
-  checklist (live, ticks itself as each switch turns on), the family DNS filter, extra locks, the
-  friend code (with optional one-time backup codes), optional full lockdown, a summary of what turns
-  on, and a test drive. Protection only starts once the guard, uninstall protection and a secure
-  screen lock are all on.
-- **Home**: your streak with a growing plant and a ring that fills toward the next milestone (hours
-  and minutes before day one), an "I'm having an urge" button, a one-line protection status, today's
-  optional pledge and evening check-in, your reasons, and the hard stop. A banner says when protection
-  was off for a while.
-- **Protection tab**: a live health check (guard, uninstall protection, screen lock, DNS filter,
-  other browsers, battery, notifications, debugging, VPN and more), with a fix button on each
-  problem and a plain account of what each layer does and can't do.
-  - Closes blocked sites and searches as you type: Chrome's address bar, search boxes inside pages,
-    and search boxes in other apps, with your own blocked words on top. Catches disguised spellings
-    (look-alike digits, stretched or split-up words), Arabic spelling variants, and ambiguous words
-    only in context. Searches for help to quit stay open. Built-in browsers inside other apps are
-    checked too.
-  - Family DNS filter (CleanBrowsing or Cloudflare Family) for every app and browser. While
-    protection is on, Chrome closes when the filter has been off for a minute or a VPN is up, with a
-    notice that says how to fix it.
-  - Chrome is the only browser: other browsers, hidden spaces and app clones are closed on sight.
-    Chrome's Incognito and custom secure-DNS pages are blocked, in any language.
-  - Extra locks, optional: close every browser (Chrome and Google search too; Gemini stays open), close app stores
-    (Google Play, other stores and the "install this app?" prompt), and close social media (X,
-    Instagram, TikTok, Snapchat, Facebook, Reddit, Telegram and similar apps, plus their sites in
-    Chrome; WhatsApp, Messenger and Discord stay open). Under "Choose apps" each platform (app and
-    sites together) can be kept open; keeping one open while protection is on needs the friend code,
-    a one-time code or a 24-hour wait, and the hard stop closes them all anyway.
-  - **Hard stop**: every extra lock on for 1, 3, 12 or 24 hours. It can only be extended, never ended
-    early, not even with the friend code.
-  - **Loosening takes a pause**: removing blocked words, changing the DNS provider or switching an
-    extra lock off needs the friend code, a one-time code, or a 24-hour wait.
-  - Anti-tamper while protection is on: esc's accessibility page and App info (recognised by view ID
-    in any language), the uninstall dialog, device-admin deactivation, Date & time, developer options,
-    Private DNS, VPN and its consent dialog, factory reset, users and private-space setup, the
-    accessibility shortcut editor, Digital Wellbeing and permission pages that mention esc, Advanced
-    Protection, per-app language for Chrome or esc, and the "Allow debugging?" prompts are backed out
-    of, and the safe-mode prompt is dismissed, also on the lock screen. While the phone's language is
-    new and esc is still learning its wording, any Settings page that mentions esc is closed. Pages
-    that repair a failing check (Private DNS while the filter is off, for example) stay open.
-  - Uninstall protection is held by **esc lock** (`app.esc.hell.lock`), a small companion app with
-    no screens that esc carries and installs from setup. It is the device admin, so it can't be
-    removed while protection is on, and it locks the screen if esc is uninstalled or someone asks
-    to switch it off. esc's guard protects esc lock's pages like its own.
-  - Optional full lockdown (esc lock as device owner, `adb shell dpm set-device-owner app.esc.hell.lock/.LockAdminReceiver`)
-    turns off safe mode, factory reset, USB debugging (release builds only), sideloading, network
-    reset and language changes, keeps the clock automatic, keeps esc and esc lock installed, hides
-    other browsers and sets the DNS filter itself.
-    Android only accepts a device owner when no accounts are signed in (Settings → Passwords &
-    accounts). On Android 17, switching an app off with `pm disable-user` no longer hides its
-    account, so remove every account first and sign back in afterwards. Right after the last one
-    is removed, `dpm` can still report "already some accounts" for up to a minute; retry.
-- **The off switch**: a 20-character friend code (only its hash is kept), or a 7-day wait that also
-  needs 7 days of phone-on time, so moving the clock or switching the phone off doesn't shorten it.
-  A finished wait opens the off switch for 48 hours, then the wait starts over.
-- **Urge help**, reachable from Home, every "page closed" notice, a Quick Settings tile, a home-screen
-  widget and a launcher shortcut, without unlocking esc: your reasons, a guided minute of breathing,
-  a 15-minute "ride it out" timer (with a "Did it pass?" follow-up if you leave), call your friend,
-  and a few things to do instead. You can note what helped.
-- **Slips**: a calm reflection (when, what led to it, a note) that keeps your lifetime clean time
-  and shows what has helped before. Nothing is saved until you choose to.
-- **Milestones**: a celebration at 1, 3, 7, 14, 30, 60, 90, 180 and 365 days, then every year.
-- **Progress**: a month calendar of clean days, the milestone track, a 7-day chart (pages closed,
-  urges, bypass attempts stopped), all-time totals, what helps you most, patterns worked out on the
-  phone, a protection log with any gaps, and a plain-text weekly summary to share.
-- **Check-ins and reminders**: an optional morning pledge and evening check-in (mood, urges, a note).
-  Reminders and an ongoing status notification are off until you switch them on. The alert when
-  protection is paused is always on, backed by a watchdog job.
-- **Messages to the friend**: the friend code, one-time codes, and a heads-up when the 7-day wait
-  starts (sent automatically, retried until it goes out). Choose text message or WhatsApp next to
-  the friend's number (locked while protection is on). A text message is sent in the background;
-  on WhatsApp the guard sends it and then deletes it on this side ("Delete for me"), so it can't be
-  deleted for everyone later.
-- **Privacy**: esc has no internet permission; everything stays on the phone except the messages to
-  the friend above. esc lock has one only
-  because Android checks, from inside the app setting it, that the family DNS server answers
-  before a device owner may force it; esc lock itself sends nothing. Opening esc asks for
-  the phone's own unlock (fingerprint, face or screen lock), on by default. Updating esc from a file
-  needs the friend code or a one-time code while protection is on.
-- Light and dark themes, TalkBack labels, large-font layouts and reduced motion throughout.
-- Direct Boot aware: state lives in device-protected storage, so protection resumes after a reboot
-  before the first unlock.
+<p align="center">
+  <img src="docs/screenshots/home.png" width="22%" alt="Home: your streak and the urge button">
+  <img src="docs/screenshots/urge.png" width="22%" alt="Urge help: your reasons and things that help">
+  <img src="docs/screenshots/protection.png" width="22%" alt="Protection: every check at a glance">
+  <img src="docs/screenshots/progress.png" width="22%" alt="Progress: a calendar of clean days and milestones">
+</p>
 
-## Build & Install
+---
 
-Requires **JDK 17 or 21** and **Android SDK Platform 35 + Build-Tools 35.0.0**.
+## What esc does
 
-For a phone you rely on, install the **release** build. Release builds switch USB debugging off
-under full lockdown. Debug builds leave it on so esc can still be developed on the phone, and with
-debugging on, a computer that has been allowed to connect can switch protection off.
+- 🛡️ **Closes blocked sites and searches** in Chrome, in search boxes inside pages, and in other
+  apps' search boxes, as you type. It catches disguised spellings too. Add your own words if you like.
+- 🌐 **Filters the whole phone** with a free family DNS filter, so every app and browser is covered.
+- 🔒 **Can't be switched off on impulse.** While protection is on, esc backs out of the settings
+  that would turn it off, and it can't be uninstalled.
+- 🤝 **Your friend holds the off switch.** Turning protection off needs a code that only your friend
+  has. Without it, there's a 7-day wait, and esc tells your friend when you start it.
+- 🌱 **Helps with urges**: your reasons, a minute of breathing, a 15-minute "ride it out" timer, a
+  call to your friend, and ideas for what to do instead.
+- 📈 **Tracks your progress**: your streak (with a plant that grows), milestones, a calendar of clean
+  days, and what has helped you most.
 
-```bash
-export ANDROID_HOME=/path/to/Android/Sdk
-./gradlew testDebugUnitTest assembleRelease
-adb install -r -i com.android.vending app/build/outputs/apk/release/app-release.apk
-adb install -r -i com.android.vending lock/build/outputs/apk/release/lock-release.apk   # or from esc's setup
-```
+## Install
 
-esc is two apps. Some banking apps also refuse to start while **one** app is both an accessibility
-service and an active device admin, so esc (the app and its guard) and esc lock (`lock/`, the
-device admin and device owner) are separate. They are signed with the same key, talk through a
-ContentProvider each that answers only the other (package name and signing key are checked), and
-share one contract file, `shared/link/app/esc/link/LockProtocol.kt`. esc carries esc lock's APK
-in its assets, so setup can install it with one tap.
+1. On the phone, open the **[latest release](https://github.com/who-sam/esc/releases/latest)** and
+   download **`esc-….apk`**.
+2. Open the downloaded file. Android asks once to allow installs from your browser or file app:
+   allow it, then tap **Install**.
+3. Open esc and follow the setup. Have your friend nearby or on the phone for one step.
 
-Always install with `-i com.android.vending`. Some banking apps (InstaPay, for one) close
-themselves at start while an accessibility service from an app that wasn't installed by Google
-Play is switched on. The flag records esc as a Play install, so they accept esc's guard. Only adb
-can set it: updating esc from a file inside esc records esc as its own installer again, and the
-banking apps stop opening until esc is reinstalled with the flag. The Protection tab shows a
-"Banking apps" row with the command when this is the case. `./gradlew installDebug` and
-`installRelease` pass the flag for you.
+You don't need to download **esc lock** separately: esc installs it for you during setup. The file
+is on the release page too, in case you want it.
 
-The release build is signed with the key in `keystore.properties` + `release.jks` (kept out of
-version control). Without them it falls back to the debug key, which anyone with this source tree
-has, so create a real key before relying on it. Keep a backup: updates must be signed with the same
-key.
+### Updating
 
-For development only:
+Download the new `esc-….apk` and open it. It installs over the old version and keeps your
+protection, friend code and streak.
 
-```bash
-./gradlew assembleDebug
-adb install -r -i com.android.vending app/build/outputs/apk/debug/app-debug.apk
-```
+If protection is on and app installs are locked, update from inside esc instead:
+**Settings → Update esc**, enter a one-time code from your friend, then pick the file.
 
-Screenshot tests (Robolectric + Roborazzi) are opt-in. Render every screen in light and dark into
-`app/build/outputs/roborazzi/` with:
+## Setting up
 
-```bash
-./gradlew recordRoborazziDebug --tests 'app.esc.hell.screenshots.*'
-```
+The setup walks you through everything, one step at a time:
 
-*(Note: `gradle.properties` sets `org.gradle.java.home=/home/whosam/.toolchains/jdk21` for local Gradle 8.9 compatibility on machines where the system default JDK is 27. Adjust or remove that line if building on another host.)*
+1. **Your why.** Write down why you're quitting. esc shows it to you when an urge hits. Add your
+   friend's phone number here, and choose how esc messages them: **WhatsApp** or **text message**.
+2. **A pledge.** Sign or type a short promise to yourself.
+3. **Permissions.** Turn on esc's guard, uninstall protection and a screen lock. The checklist ticks
+   itself as each one turns on.
+4. **The DNS filter.** esc shows you exactly what to paste into Android's Private DNS setting.
+5. **Extra locks** (optional), see below.
+6. **The friend code.** esc makes a code and sends it to your friend. Ask them to read back the last
+   4 characters, so you know they have it. You can also make 10 one-time codes for small changes.
+7. **Test drive.** Try it out and see esc step in.
+
+## Your friend
+
+Pick someone you trust: a friend, a brother, a mentor. They don't need to install anything.
+
+- **The friend code** is the off switch. esc never shows it again and only keeps a scrambled copy,
+  so only your friend can give it back to you.
+- **One-time codes** let your friend approve a small change (like removing a blocked word) for 15
+  minutes, without giving you the main code.
+- **Messages go straight to your friend.** esc sends the codes, and a heads-up as soon as you start
+  the 7-day wait, by itself. On WhatsApp, esc then deletes the message on your side, so you can't
+  read the codes later or delete the message for everyone. A text message can't be unsent.
+- **Lost the code?** Start the 7-day wait instead. It only counts time while the phone is on, so
+  changing the clock or switching the phone off doesn't make it shorter. After the wait you have 48
+  hours to turn protection off, then the wait starts over. You can cancel it at any time.
+
+## Extra locks
+
+Optional, and you can switch them on at any time:
+
+- **Close every browser.** Chrome and Google search close too. Gemini stays open.
+- **Close app stores.** Google Play, other stores, and installing downloaded apps.
+- **Close social media.** You choose which apps (and their websites) close. WhatsApp, Messenger and
+  Discord stay open.
+- **Hard stop:** every lock on for 1 to 24 hours. It can't be ended early, not even with the friend
+  code.
+
+Switching a lock off, removing a blocked word or changing the DNS filter needs your friend's code, a
+one-time code, or a 24-hour wait. Turning things *on* is always instant.
+
+## When an urge hits
+
+Tap **I'm having an urge** on the home screen, the notice esc shows when it closes a page, the
+"Urge help" Quick Settings tile, or the home-screen widget. No unlock needed. You'll see your reasons, a short
+breathing exercise, a 15-minute timer to ride it out, and a button to call your friend.
+
+If you slip, esc doesn't punish you. It asks what led to it, keeps your total clean time, and shows
+what has helped you before.
+
+## Full lockdown (optional, needs a computer)
+
+For the strongest protection, esc lock can become the phone's *device owner*. Then safe mode,
+factory reset, USB debugging, installing downloaded apps and changing the DNS filter are switched
+off while protection is on, and other browsers are hidden.
+
+It needs a computer once, with `adb`, and a phone with **no accounts signed in** for that moment
+(you sign back in afterwards). The Protection tab explains the steps. Details for the computer side
+are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#full-lockdown-device-owner).
+
+## Your privacy
+
+- esc has **no internet permission**. Your streak, notes, reasons and check-ins never leave the phone.
+- The only thing esc sends is your messages to your friend, by text message or through WhatsApp
+  itself, and only to the number you gave.
+- No account, no ads, no tracking.
+- Opening esc asks for your phone's own unlock (fingerprint, face or screen lock).
+
+## Questions
+
+**My banking app (InstaPay, for example) closes when I open it.**
+Some banking apps close while an accessibility service from an app that wasn't installed from Google
+Play is on. The fix needs a computer once: reinstall esc with
+`adb install -r -i com.android.vending esc-….apk`. The Protection tab shows a "Banking apps" row with
+the exact command when this applies.
+
+**esc says "esc's protection is paused".**
+Android switched esc's guard off, often after an update or to save battery. Tap the alert and switch
+the guard back on. The Protection tab lists anything else that needs fixing, each with a fix button.
+
+**Will esc slow my phone down or drain the battery?**
+No. It only looks at the screen when something changes, and checks less often when nothing needs
+watching.
+
+**Does it work in Arabic?**
+Yes. Blocking catches Arabic spellings too, and esc protects its settings in any phone language.
+The app's own screens are in English for now.
+
+---
+
+esc is free and open source. Building it yourself? See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
