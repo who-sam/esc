@@ -98,10 +98,6 @@ Screenshot tests (Robolectric + Roborazzi) are opt-in. Render every screen in li
 ./gradlew recordRoborazziDebug --tests 'app.esc.hell.screenshots.*'
 ```
 
-## Notes
-
-Planning notes and the progress log are in [docs/notes/](notes/).
-
 ## History
 
 Focus features (app locks, focus sessions, schedules) used to live here and are moving to a separate
